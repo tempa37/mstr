@@ -198,7 +198,7 @@ extern volatile uint32_t g_rtcXtalFreq;
 /*! @brief Clock ip name array for ENET. */
 #define ENET_CLOCKS                                 \
     {                                               \
-        kCLOCK_Enet, kCLOCK_IpInvalid, kCLOCK_Enet2 \
+        kCLOCK_Enet, kCLOCK_Enet2, kCLOCK_Enet2 \
     }
 
 /*! @brief Clock ip name array for EWM. */

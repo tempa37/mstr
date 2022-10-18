@@ -115,7 +115,7 @@ void ethernetif_phy_init(struct ethernetif *ethernetif,
         .autoNeg = true,
     };
 
-    ethernetifConfig->phyHandle->mdioHandle->resource.base = *ethernetif_enet_ptr(ethernetif);
+    ethernetifConfig->phyHandle->mdioHandle->resource.base = ENET2;//*ethernetif_enet_ptr(ethernetif);
 
     LWIP_PLATFORM_DIAG(("Initializing PHY..."));
 
