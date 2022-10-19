@@ -22,7 +22,7 @@
 
 /* IP address configuration. */
 #ifndef IP_ADDR
-#define IP_ADDR "192.168.0.102"
+#define IP_ADDR "192.168.0.203"
 #endif
 
 /* Netmask configuration. */
@@ -32,7 +32,7 @@
 
 /* Gateway address configuration. */
 #ifndef GW_ADDR
-#define GW_ADDR "192.168.0.100"
+#define GW_ADDR "192.168.0.1"
 #endif
 
 /* Address of PHY interface. */
