@@ -1,0 +1,7 @@
+ExitOnError 1
+r
+h
+loadfile "D:\RT1061\MCUXPRESSO\impulse_lwip_httpssrv_ota_enet\Release\impulse_lwip_httpssrv_ota_enet.hex"
+qc
+
+qc
