@@ -1,0 +1,112 @@
+<!DOCTYPE HTML SYSTEM>
+<html>
+
+<head>
+    <title>ИМПУЛЬС-3</title>
+    <meta content="text/html; charset=utf-8" http-equiv=Content-Type>
+    <link rel="stylesheet" type="text/css" href="httpsrv.css">
+</head>
+
+<body onload="window_onload()">
+    <h2>Настройки RS-485</h2>
+    <form name="submit" action="rs485.cgi" method="post">
+        <table style="width: 100%">
+            <tr>
+                <th class="tbl">Номер порта</th>
+                <th class="tbl">Скорость</th>
+                <th class="tbl">Биты данных</th>
+                <th class="tbl">Стоп биты</th>
+                <th class="tbl">Четность</th>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">RS-485 1</span></td>
+                <td align="center">
+                    <select id="bitrate_1" name="bitrate_1">
+                        <option value="1200">1200</option>
+                        <option value="2400">2400</option>
+                        <option value="4800">4800</option>
+                        <option value="9600">9600</option>
+                        <option value="19200">19200</option>
+                        <option value="38400">38400</option>
+                        <option value="57600">57600</option>
+                        <option value="115200">115200</option>
+                    </select>
+                </td>
+                <td align="center">
+                    <select id="databits_1" name="databits_1">
+                        <option value="7">7</option>
+                        <option value="8">8</option>
+                    </select>
+                </td>
+                <td align="center">
+                    <select id="stopbits_1" name="stopbits_1">
+                        <option value="1">1</option>
+                        <option value="2">2</option>
+                    </select>
+                </td>
+                <td align="center">
+                    <select id="parity_1" name="parity_1">
+                        <option value="none">none</option>
+                        <option value="even">even</option>
+                        <option value="odd">odd</option>
+                    </select>
+                </td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">RS-485 2</span></td>
+                <td align="center">
+                    <select id="bitrate_2" name="bitrate_2">
+                        <option value="1200">1200</option>
+                        <option value="2400">2400</option>
+                        <option value="4800">4800</option>
+                        <option value="9600">9600</option>
+                        <option value="19200">19200</option>
+                        <option value="38400">38400</option>
+                        <option value="57600">57600</option>
+                        <option value="115200">115200</option>
+                    </select>
+                </td>
+                <td align="center">
+                    <select id="databits_2" name="databits_2">
+                        <option value="7">7</option>
+                        <option value="8">8</option>
+                    </select>
+                </td>
+                <td align="center">
+                    <select id="stopbits_2" name="stopbits_2">
+                        <option value="1">1</option>
+                        <option value="2">2</option>
+                    </select>
+                </td>
+                <td align="center">
+                    <select id="parity_2" name="parity_2">
+                        <option value="none">none</option>
+                        <option value="even">even</option>
+                        <option value="odd">odd</option>
+                    </select>
+                </td>
+            </tr>
+        </table>
+        <br></br>
+        <input value="Отмена" type="reset"></input>
+        <input value="Применить" type="submit"></input>
+    </form>
+
+    <script type="text/javascript">
+        function window_onload() {
+            var rs485 = {
+                <%rs485_settings%>
+            };
+
+            Object.keys(rs485).forEach(function(id) {
+                var idx = 0;
+                Object.keys(rs485[id]).forEach(function(it) {
+                    idx++;
+                    var doc = document.getElementById(id+idx);
+                    doc.value = rs485[id][it];
+                })
+            })
+        }
+    </script>
+</body>
+</html>

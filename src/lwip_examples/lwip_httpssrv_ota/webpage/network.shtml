@@ -1,0 +1,79 @@
+<!DOCTYPE HTML SYSTEM>
+<html>
+
+<head>
+    <title>ИМПУЛЬС-3</title>
+    <meta content="text/html; charset=utf-8" http-equiv=Content-Type>
+    <link rel="stylesheet" type="text/css" href="httpsrv.css">
+</head>
+
+<body onload="window_onload()">
+    <h2>Настройки сети</h2>
+    <form name="submit" action="network.cgi" method="post" onsubmit="return check_value(this)">
+        <table style="width: 100%">
+            <tr>
+                <th colspan="2" class="tbl">Сетевые параметры</th>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">IP-адрес</span></td>
+                <td align="center">
+                    <input type="text" id="ip" name="ip" value="192.168.60.1"></input>
+                </td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">Маска подсети</span></td>
+                <td align="center">
+                    <input type="text" id="mask" name="mask" value="255.255.255.0"></input>
+                </td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">Шлюз по умолчанию</span></td>
+                <td align="center">
+                    <input type="text" id="gtw" name="gtw" value="192.168.60.254"></input>
+                </td>
+            </tr>
+        </table>
+        <br></br>
+        <input value="Отмена" type="reset"></input>
+        <input value="Применить" type="submit"></input>
+    </form>
+
+    <script type="text/javascript">
+        function validate_ip(ip) {
+            if (/^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/.test(ip))
+            {
+                return true;
+            }
+            return false;
+        }
+
+        function check_value(obj) {
+            if (validate_ip(obj["ip"].value) == false) {
+                alert("Ошибочно введен IP адрес!\r\n Пример: 255.255.255.0 \n Состоять из 4-ех цифр от 0 до 255 разделенных точками.");
+                return false;
+            }
+            if (validate_ip(obj["mask"].value) == false) {
+                alert("Ошибочно введен адрес маски подсети!\r\n Пример: 255.255.255.0 \n Состоять из 4-ех цифр от 0 до 255 разделенных точками.");
+                return false;
+            }
+            if (validate_ip(obj["gtw"].value) == false) {
+                alert("Ошибочно введен адрес шлюза!\r\n Пример: 192.168.1.1 \n Состоять из 4-ех цифр от 0 до 255 разделенных точками.");
+                return false;
+            }
+
+            return true;
+        }
+
+        function window_onload() {
+            var network = {
+                <%network_settings%>
+            };
+
+            Object.keys(network).forEach(function(id) {
+                var doc = document.getElementById(id);
+                doc.value = network[id];
+            })
+        }
+    </script>
+</body>
+</html>

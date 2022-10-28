@@ -1,0 +1,93 @@
+<!DOCTYPE HTML SYSTEM>
+<html>
+
+<head>
+    <title>ИМПУЛЬС-3</title>
+    <meta content="text/html; charset=utf-8" http-equiv=Content-Type>
+    <link rel="stylesheet" type="text/css" href="httpsrv.css">
+</head>
+
+<body onload="window_onload()">
+    <h2>Состояние</h2>
+    <table style="width: 100%">
+        <tr>
+            <th colspan="2" class="tbl">Информация об устройстве</th>
+        </tr>
+        <tr>
+            <td class="tbl"><span style="font-weight:bold">Имя устройства</span></td>
+            <td align="center"><span id="name">IMPULS-3</span></td>
+        </tr>
+        <tr>
+            <td class="tbl"><span style="font-weight:bold">IP-адрес</span></td>
+            <td align="center"><span id="ip">192.168.60.1</span></td>
+        </tr>
+        <tr>
+            <td class="tbl"><span style="font-weight:bold">Маска подсети</span></td>
+            <td align="center"><span id="mask">255.255.255.0</span></td>
+        </tr>
+        <tr>
+            <td class="tbl"><span style="font-weight:bold">Шлюз по умолчанию</span></td>
+            <td align="center"><span id="gtw">192.168.60.254</span></td>
+        </tr>
+        <tr>
+            <td class="tbl"><span style="font-weight:bold">MAC-адрес</span></td>
+            <td align="center"><span id="mac">00:00:00:00:00:00</span></td>
+        </tr>
+        <tr>
+            <td class="tbl"><span style="font-weight:bold">Версия ПО</span></td>
+            <td align="center"><span id="sw">3.00</span></td>
+        </tr>
+        <tr>
+            <td class="tbl"><span style="font-weight:bold">Версия АО</span></td>
+            <td align="center"><span id="hw">3.0</span></td>
+        </tr>
+        <tr>
+            <td class="tbl"><span style="font-weight:bold">Серийный номер</span></td>
+            <td align="center"><span id="sn">0000</span></td>
+        </tr>
+        <tr>
+            <td class="tbl"><span style="font-weight:bold">Время работы</span></td>
+            <td align="center"><span id="uptime">00:00:00</span></td>
+        </tr>
+    </table>
+
+    <script type="text/javascript">
+        function pad(n, width, z) {
+            z = z || '0';
+            n = n + '';
+            return n.length >= width ? n : new Array(width - n.length + 1).join(z) + n;
+        }
+
+        function s2p(secs) {
+            var day = Math.floor(secs / 60 / 60 / 24);
+            var hour = Math.floor(secs / 60 / 60 % 24);
+            var min = Math.floor(secs / 60 % 60);
+            var sec = Math.floor(secs % 60);
+            
+            var h = pad(hour, 2);
+            var m = pad(min, 2);
+            var s = pad(sec, 2);
+
+            if (day == 0)
+                out = '' + h + ':' + m + ':' + s;
+            else
+                out = '' + day + 'д ' + h + ':' + m + ':' + s;
+            return out;
+        }
+
+        function window_onload() {
+            var status = {
+                <%main_status%>
+            };
+
+            Object.keys(status).forEach(function(id) {
+                var doc = document.getElementById(id);
+                if (id == "uptime")
+                    doc.textContent = s2p(status[id]);
+                else
+                    doc.textContent = status[id];
+            })
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!DOCTYPE HTML SYSTEM>
+<html>
+
+<head>
+    <title>ИМПУЛЬС-3</title>
+    <meta content="text/html; charset=utf-8" http-equiv=Content-Type>
+    <link rel="stylesheet" type="text/css" href="httpsrv.css">
+</head>
+
+<body onload="window_onload()">
+    <h2>Настройки шлюза</h2>
+    <form name="submit" action="gateway.cgi" method="post">
+        <table style="width: 100%">
+            <tr>
+                <th class="tbl">Номер порта</th>
+                <th class="tbl">Режим работы</th>
+                <th class="tbl">Сетевой порт</th>
+                <th class="tbl">Таймаут ответа</th>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">RS-485 1</span></td>
+                <td align="center">
+                    <select id="mode_1" name="mode_1">
+                        <option value="tcprtu">Modbus TCP-RTU</option>
+                        <option value="rtutcp">Modbus RTU over TCP</option>
+                        <option value="rawtcp">RAW over TCP</option>
+                        <option value="rtu">Modbus RTU Slave</option>
+                    </select>
+                </td>
+                <td align="center">
+                    <input type="number" id="port_1" name="port_1" value="501" min="500" max="999"></input>
+                </td>
+                <td align="center">
+                    <input type="number" id="time_1" name="time_1" value="5" min="1" max="99"></input>
+                </td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">RS-485 2</span></td>
+                <td align="center">
+                    <select id="mode_2" name="mode_2">
+                        <option value="tcprtu">Modbus TCP-RTU</option>
+                        <option value="rtutcp">Modbus RTU over TCP</option>
+                        <option value="rawtcp">RAW over TCP</option>
+                        <option value="rtu">Modbus RTU Slave</option>
+                    </select>
+                </td>
+                <td align="center">
+                    <input type="number" id="port_2" name="port_2" value="502" min="500" max="999"></input>
+                </td>
+                <td align="center">
+                    <input type="number" id="time_2" name="time_2" value="5" min="1" max="99"></input>
+                </td>
+            </tr>
+        </table>
+        <br></br>
+        <input value="Отмена" type="reset"></input>
+        <input value="Применить" type="submit"></input>
+    </form>
+
+    <script type="text/javascript">
+        function window_onload() {
+            var gateway = {
+                <%gateway_settings%>
+            };
+
+            Object.keys(gateway).forEach(function(id) {
+                var idx = 0;
+                Object.keys(gateway[id]).forEach(function(it) {
+                    idx++;
+                    var doc = document.getElementById(id+idx);
+                    doc.value = gateway[id][it];
+                })
+            })
+        }
+    </script>
+</body>
+</html>

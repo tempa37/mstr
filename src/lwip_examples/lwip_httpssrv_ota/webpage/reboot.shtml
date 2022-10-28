@@ -1,0 +1,18 @@
+<!DOCTYPE HTML SYSTEM>
+<html>
+
+<head>
+    <title>ИМПУЛЬС-3</title>
+    <meta content="text/html; charset=utf-8" http-equiv=Content-Type>
+    <link rel="stylesheet" type="text/css" href="httpsrv.css">
+</head>
+
+<body>
+    <h2>Перезагрузка</h2>
+    <form name="submit" action="restart.cgi" method="post">
+        <input type="submit" name="save" value="Сохранить/Перезагрузить"></input>
+        <input type="submit" name="reboot" value="Перезагрузить"></input>
+        <input type="submit" name="reset" value="Сброс Hi-Link"></input>
+    </form>
+</body>
+</html>
