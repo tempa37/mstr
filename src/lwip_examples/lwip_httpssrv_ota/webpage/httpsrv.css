@@ -18,8 +18,8 @@
 	padding: 3px;
 	width: 193px;
 	line-height:30px;
-	background: rgb(249, 181, 0);
-
+	/*background: rgb(249, 181, 0);*/
+	background: rgb(0, 204, 255);
 }
 
 .menu_button:hover
@@ -65,7 +65,7 @@
 {
 	height: calc(50% - 15px);
 	margin-left: 217px;
-	font-size: 38px;
+	font-size: 26px;
 	text-align: left;
 	padding-top: 15px;
 	padding-left: 12px;
@@ -135,7 +135,8 @@ h1 {
 }
 
 h2 {
-	color: #EA802C;
+	/*color: #EA802C;*/
+	color: #00a3cc;
 	margin-top: 0px;
 }
 
@@ -160,4 +161,29 @@ p
 	margin: 1px;
 	padding: 0px;
 	width: 197px;
+}
+
+table, th, td {
+	border: 1px solid black;
+	/*border-collapse: collapse;*/
+}
+
+.tbl {
+	background-color: #00a3cc;
+	color: white;
+}
+
+progress {
+	border: none;
+	width: 100%;
+	color: #00a3cc;
+	background: white;
+}
+
+progress::-moz-progress-bar {
+	background: #00a3cc;
+}
+
+progress::-webkit-progress-value {
+	background: #00a3cc;
 }

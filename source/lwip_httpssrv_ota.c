@@ -42,6 +42,8 @@
 #include "lwip/dhcp.h"
 #include "lwip/prot/dhcp.h"
 #include "enet_ethernetif.h"
+
+#include "settings.h"
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
@@ -64,16 +66,27 @@
 #define OTA_MAX_IMAGE_SIZE  (BL_FEATURE_PRIMARY_IMG_PARTITION_SIZE - BL_IMG_HEADER_SIZE)
 #define OTA_IMAGE_LOAD_ADDR (BL_FEATURE_PRIMARY_IMG_START + BL_IMG_HEADER_SIZE)
 
+#define CGI_DATA_LENGTH_MAX (512)
+
 /*******************************************************************************
  * Prototypes
  ******************************************************************************/
 
 static int cgi_ota_upload(HTTPSRV_CGI_REQ_STRUCT *param);
-static int cgi_ota_reboot(HTTPSRV_CGI_REQ_STRUCT *param);
-static int cgi_ota_accept(HTTPSRV_CGI_REQ_STRUCT *param);
+static int cgi_rs485_settings(HTTPSRV_CGI_REQ_STRUCT *param);
+static int cgi_gateway_settings(HTTPSRV_CGI_REQ_STRUCT *param);
+static int cgi_network_settings(HTTPSRV_CGI_REQ_STRUCT *param);
+static int cgi_restart(HTTPSRV_CGI_REQ_STRUCT *param);
 
 static int ssi_ota_status(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_disabled_input(HTTPSRV_SSI_PARAM_STRUCT *param);
+static int ssi_main_status(HTTPSRV_SSI_PARAM_STRUCT *param);
+static int ssi_network_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
+static int ssi_rs485_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
+static int ssi_gateway_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
+
+static bool cgi_get_varval(char *src, char *var_name, char *dst, uint32_t length);
+static void cgi_urldecode(char *url);
 
 /*******************************************************************************
  * Variables
@@ -83,16 +96,25 @@ extern const HTTPSRV_FS_DIR_ENTRY httpsrv_fs_data[];
 
 const HTTPSRV_CGI_LINK_STRUCT cgi_lnk_tbl[] = {
     {"upload", cgi_ota_upload},
-    {"reboot", cgi_ota_reboot},
-    {"accept", cgi_ota_accept},
+    {"rs485", cgi_rs485_settings},
+    {"gateway", cgi_gateway_settings},
+    {"network", cgi_network_settings},
+    {"restart", cgi_restart},
     {0, 0} // DO NOT REMOVE - last item - end of table
 };
 
 const HTTPSRV_SSI_LINK_STRUCT ssi_lnk_tbl[] = {
     {"ota_status", ssi_ota_status},
     {"disabled_input", ssi_disabled_input},
+    {"main_status", ssi_main_status},
+    {"network_settings", ssi_network_settings},
+    {"rs485_settings", ssi_rs485_settings},
+    {"gateway_settings", ssi_gateway_settings},
     {0, 0} // DO NOT REMOVE - last item - end of table
 };
+
+settings_t settings;
+volatile uint64_t global_tick_counter;
 
 /*******************************************************************************
  * Code
@@ -151,6 +173,76 @@ static int ssi_disabled_input(HTTPSRV_SSI_PARAM_STRUCT *param)
         HTTPSRV_ssi_write(param->ses_handle, "disabled", strlen("disabled"));
     }
 
+    return (0);
+}
+
+/* Server Side Include callback for main page status. */
+static int ssi_main_status(HTTPSRV_SSI_PARAM_STRUCT *param)
+{
+    char buf[256];
+
+    uint64_t uptime = global_tick_counter / 1000;
+
+    memset(buf, 0, sizeof(buf));
+    sprintf(buf, "\"name\":\"%s\",\"ip\":\"%s\",\"mask\":\"%s\","
+            "\"gtw\":\"%s\",\"mac\":\"%s\",\"sw\":\"%s\","
+            "\"hw\":\"%s\",\"sn\":\"%s\",\"uptime\":%llu",
+            settings.info.name, settings.network.ip_addr,
+            settings.network.ip_mask, settings.network.ip_gtw,
+            settings.network.mac, settings.info.sw_ver,
+            settings.info.hw_ver, settings.info.sn,
+            uptime);
+
+    HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
+    return (0);
+}
+
+/* Server Side Include callback for network page settings. */
+static int ssi_network_settings(HTTPSRV_SSI_PARAM_STRUCT *param)
+{
+    char buf[256];
+
+    memset(buf, 0, sizeof(buf));
+    sprintf(buf, "\"ip\":\"%s\",\"mask\":\"%s\",\"gtw\":\"%s\"",
+            settings.network.ip_addr, settings.network.ip_mask,
+            settings.network.ip_gtw);
+
+    HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
+    return (0);
+}
+
+/* Server Side Include callback for RS-485 page settings. */
+static int ssi_rs485_settings(HTTPSRV_SSI_PARAM_STRUCT *param)
+{
+    char buf[256];
+
+    memset(buf, 0, sizeof(buf));
+    sprintf(buf, "\"bitrate_\":[%u,%u],\"databits_\":[%u,%u],"
+            "\"stopbits_\":[%u,%u],\"parity_\":[\"%s\",\"%s\"]",
+            settings.serial[0].baudrate, settings.serial[1].baudrate,
+            settings.serial[0].databits, settings.serial[1].databits,
+            settings.serial[0].stopbits, settings.serial[1].stopbits,
+            parity_array[settings.serial[0].parity],
+            parity_array[settings.serial[1].parity]);
+
+    HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
+    return (0);
+}
+
+/* Server Side Include callback for Gateway page settings. */
+static int ssi_gateway_settings(HTTPSRV_SSI_PARAM_STRUCT *param)
+{
+    char buf[256];
+
+    memset(buf, 0, sizeof(buf));
+    sprintf(buf, "\"mode_\":[\"%s\",\"%s\"],\"port_\":[%u,%u],"
+            "\"time_\":[%u,%u]",
+            mode_array[settings.gateway[0].mode],
+            mode_array[settings.gateway[1].mode],
+            settings.gateway[0].port, settings.gateway[1].port,
+            settings.gateway[0].timeout, settings.gateway[1].timeout);
+
+    HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
 }
 
@@ -600,6 +692,54 @@ int32_t store_update_image(struct multipart_read_ctx *ctx, uint32_t partition_lo
     return retval;
 }
 
+void reboot_timer_callback(TimerHandle_t timer)
+{
+    PRINTF("SystemReset\r\n");
+    vTaskDelay(100 / portTICK_PERIOD_MS);
+    NVIC_SystemReset();
+}
+
+static int ota_set_testing(enum ota_status_t status)
+{
+    static TimerHandle_t update_timer = NULL;
+
+    if (status == OTA_STATUS_UPLOADED)
+    {
+        /* There is an update waiting, instruct bootloader to test it */
+        status_t status;
+        status = bl_update_image_state(kSwapType_ReadyForTest);
+        PRINTF("update_image_state(%i): %i\r\n", kSwapType_ReadyForTest, status);
+
+        if (update_timer == NULL)
+        {
+            /* Actual reboot is delayed to give the HTTP server a chance to send the content generated by CGI and gracefully
+             * close the connection */
+            update_timer = xTimerCreate("update_timer", pdMS_TO_TICKS(3000), pdFALSE, NULL, reboot_timer_callback);
+            xTimerStart(update_timer, 0);
+        }
+
+        return 0;
+    }
+
+    return -1;
+}
+
+static int ota_set_permanent(enum ota_status_t status)
+{
+    if (status == OTA_STATUS_TESTING)
+    {
+        /* There is an update under test, instruct bootloader to make it permanent */
+        status_t status;
+        status = bl_update_image_state(kSwapType_Permanent);
+        PRINTF("update_image_state(%i): %i\r\n", kSwapType_Permanent, status);
+        ota_status = OTA_STATUS_NONE;
+
+        return 0;
+    }
+
+    return -1;
+}
+
 /* Common Gateway Interface callback for OTA update. */
 static int cgi_ota_upload(HTTPSRV_CGI_REQ_STRUCT *param)
 {
@@ -655,6 +795,7 @@ static int cgi_ota_upload(HTTPSRV_CGI_REQ_STRUCT *param)
                 {
                     /* Image ok */
                     ota_status = OTA_STATUS_UPLOADED;
+                    ota_set_testing(ota_status);
                 }
             }
             else
@@ -670,23 +811,107 @@ static int cgi_ota_upload(HTTPSRV_CGI_REQ_STRUCT *param)
         response.content_type = HTTPSRV_CONTENT_TYPE_HTML;
         /* Set content length to -1 to indicate unknown content length. */
         response.content_length = -1;
+//        response.data           = "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0 Transitional//EN\">";
+//        response.data_length    = strlen(response.data);
+//        HTTPSRV_cgi_write(&response);
+
+//        if (response.status_code == HTTPSRV_CODE_OK)
+//        {
+//            response.data        = "<html><head><title>File upload successfull!</title>";
+//            response.data_length = strlen(response.data);
+//        }
+//        else
+//        {
+//            response.data        = "<html><head><title>File upload failed!</title>";
+//            response.data_length = strlen(response.data);
+//        }
+//
+//        HTTPSRV_cgi_write(&response);
+//        response.data        = "<meta http-equiv=\"refresh\" content=\"0; url=ota.shtml\"></head><body></body></html>";
+//        response.data_length = strlen(response.data);
+//        HTTPSRV_cgi_write(&response);
+        response.data_length = 0;
+        HTTPSRV_cgi_write(&response);
+    }
+
+    return (response.content_length);
+}
+
+/* Common Gateway Interface callback for RS-485 settings. */
+static int cgi_rs485_settings(HTTPSRV_CGI_REQ_STRUCT *param)
+{
+    HTTPSRV_CGI_RES_STRUCT response = {0};
+    response.ses_handle             = param->ses_handle;
+    response.status_code            = HTTPSRV_CODE_OK;
+
+    if (param->request_method == HTTPSRV_REQ_POST)
+    {
+        uint32_t length = 0;
+        uint32_t read;
+        char buffer[CGI_DATA_LENGTH_MAX] = {0};
+        char cgi_data[MIN_BUF_SIZE];
+
+        length = param->content_length;
+        read = HTTPSRV_cgi_read(param->ses_handle, buffer, (length > sizeof(buffer)) ? sizeof(buffer) : length);
+
+        if (read > 0)
+        {
+            /* first RS-485 port */
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "bitrate_1", cgi_data, sizeof(cgi_data));
+            settings.serial[0].baudrate = strtoul(cgi_data, NULL, 10);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "databits_1", cgi_data, sizeof(cgi_data));
+            settings.serial[0].databits = strtoul(cgi_data, NULL, 10);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "stopbits_1", cgi_data, sizeof(cgi_data));
+            settings.serial[0].stopbits = strtoul(cgi_data, NULL, 10);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "parity_1", cgi_data, sizeof(cgi_data));
+            if (strncmp(cgi_data, "none", 4) == 0)
+                settings.serial[0].parity = PARITY_NONE;
+            else if (strncmp(cgi_data, "odd", 3) == 0)
+                settings.serial[0].parity = PARITY_ODD;
+            else if (strncmp(cgi_data, "even", 4) == 0)
+                settings.serial[0].parity = PARITY_EVEN;
+
+            /* second RS-485 port */
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "bitrate_2", cgi_data, sizeof(cgi_data));
+            settings.serial[1].baudrate = strtoul(cgi_data, NULL, 10);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "databits_2", cgi_data, sizeof(cgi_data));
+            settings.serial[1].databits = strtoul(cgi_data, NULL, 10);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "stopbits_2", cgi_data, sizeof(cgi_data));
+            settings.serial[1].stopbits = strtoul(cgi_data, NULL, 10);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "parity_2", cgi_data, sizeof(cgi_data));
+            if (strncmp(cgi_data, "none", 4) == 0)
+                settings.serial[1].parity = PARITY_NONE;
+            else if (strncmp(cgi_data, "odd", 3) == 0)
+                settings.serial[1].parity = PARITY_ODD;
+            else if (strncmp(cgi_data, "even", 4) == 0)
+                settings.serial[1].parity = PARITY_EVEN;
+        }
+
+        /* Write the response using chunked transmission coding. */
+        response.content_type = HTTPSRV_CONTENT_TYPE_HTML;
+        /* Set content length to -1 to indicate unknown content length. */
+        response.content_length = -1;
         response.data           = "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0 Transitional//EN\">";
         response.data_length    = strlen(response.data);
         HTTPSRV_cgi_write(&response);
-
-        if (response.status_code == HTTPSRV_CODE_OK)
-        {
-            response.data        = "<html><head><title>File upload successfull!</title>";
-            response.data_length = strlen(response.data);
-        }
-        else
-        {
-            response.data        = "<html><head><title>File upload failed!</title>";
-            response.data_length = strlen(response.data);
-        }
-
+        response.data        = "<html><head><title>Success</title>";
+        response.data_length = strlen(response.data);
         HTTPSRV_cgi_write(&response);
-        response.data        = "<meta http-equiv=\"refresh\" content=\"0; url=ota.shtml\"></head><body></body></html>";
+        response.data        = "<meta http-equiv=\"refresh\" content=\"0; url=rs485.shtml\"></head><body></body></html>";
         response.data_length = strlen(response.data);
         HTTPSRV_cgi_write(&response);
         response.data_length = 0;
@@ -696,98 +921,301 @@ static int cgi_ota_upload(HTTPSRV_CGI_REQ_STRUCT *param)
     return (response.content_length);
 }
 
-void reboot_timer_callback(TimerHandle_t timer)
+/* Common Gateway Interface callback for Gateway settings. */
+static int cgi_gateway_settings(HTTPSRV_CGI_REQ_STRUCT *param)
 {
-    PRINTF("SystemReset\r\n");
-    vTaskDelay(100 / portTICK_PERIOD_MS);
-    NVIC_SystemReset();
+    HTTPSRV_CGI_RES_STRUCT response = {0};
+    response.ses_handle             = param->ses_handle;
+    response.status_code            = HTTPSRV_CODE_OK;
+
+    if (param->request_method == HTTPSRV_REQ_POST)
+    {
+        uint32_t length = 0;
+        uint32_t read;
+        char buffer[CGI_DATA_LENGTH_MAX] = {0};
+        char cgi_data[MIN_BUF_SIZE];
+
+        length = param->content_length;
+        read = HTTPSRV_cgi_read(param->ses_handle, buffer, (length > sizeof(buffer)) ? sizeof(buffer) : length);
+
+        if (read > 0)
+        {
+            /* first RS-485 port */
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "mode_1", cgi_data, sizeof(cgi_data));
+            if (strncmp(cgi_data, "tcprtu", 6) == 0)
+                settings.gateway[0].mode = MODE_MODBUS_TCP_RTU;
+            else if (strncmp(cgi_data, "rtutcp", 6) == 0)
+                settings.gateway[0].mode = MODE_MODBUS_RTU_TCP;
+            else if (strncmp(cgi_data, "rawtcp", 6) == 0)
+                settings.gateway[0].mode = MODE_RAW_TCP;
+            else if (strncmp(cgi_data, "rtu", 3) == 0)
+                settings.gateway[0].mode = MODE_MODBUS_RTU;
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "port_1", cgi_data, sizeof(cgi_data));
+            settings.gateway[0].port = strtoul(cgi_data, NULL, 10);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "time_1", cgi_data, sizeof(cgi_data));
+            settings.gateway[0].timeout = strtoul(cgi_data, NULL, 10);
+
+            /* second RS-485 port */
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "mode_2", cgi_data, sizeof(cgi_data));
+            if (strncmp(cgi_data, "tcprtu", 6) == 0)
+                settings.gateway[1].mode = MODE_MODBUS_TCP_RTU;
+            else if (strncmp(cgi_data, "rtutcp", 6) == 0)
+                settings.gateway[1].mode = MODE_MODBUS_RTU_TCP;
+            else if (strncmp(cgi_data, "rawtcp", 6) == 0)
+                settings.gateway[1].mode = MODE_RAW_TCP;
+            else if (strncmp(cgi_data, "rtu", 3) == 0)
+                settings.gateway[1].mode = MODE_MODBUS_RTU;
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "port_2", cgi_data, sizeof(cgi_data));
+            settings.gateway[1].port = strtoul(cgi_data, NULL, 10);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "time_2", cgi_data, sizeof(cgi_data));
+            settings.gateway[1].timeout = strtoul(cgi_data, NULL, 10);
+        }
+
+        /* Write the response using chunked transmission coding. */
+        response.content_type = HTTPSRV_CONTENT_TYPE_HTML;
+        /* Set content length to -1 to indicate unknown content length. */
+        response.content_length = -1;
+        response.data           = "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0 Transitional//EN\">";
+        response.data_length    = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data        = "<html><head><title>Success</title>";
+        response.data_length = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data        = "<meta http-equiv=\"refresh\" content=\"0; url=gateway.shtml\"></head><body></body></html>";
+        response.data_length = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data_length = 0;
+        HTTPSRV_cgi_write(&response);
+    }
+
+    return (response.content_length);
 }
 
-/* Common Gateway Interface callback for device reboot. */
-static int cgi_ota_reboot(HTTPSRV_CGI_REQ_STRUCT *param)
+/* Common Gateway Interface callback for Network settings. */
+static int cgi_network_settings(HTTPSRV_CGI_REQ_STRUCT *param)
 {
-    /* Static variable is used to avoid repetitive creation of the timer as that it expected to happen just once (reboot
-     * follows) */
+    HTTPSRV_CGI_RES_STRUCT response = {0};
+    response.ses_handle             = param->ses_handle;
+    response.status_code            = HTTPSRV_CODE_OK;
+
+    if (param->request_method == HTTPSRV_REQ_POST)
+    {
+        uint32_t length = 0;
+        uint32_t read;
+        char buffer[CGI_DATA_LENGTH_MAX] = {0};
+        char cgi_data[MIN_BUF_SIZE * 2];
+
+        length = param->content_length;
+        read = HTTPSRV_cgi_read(param->ses_handle, buffer, (length > sizeof(buffer)) ? sizeof(buffer) : length);
+
+        if (read > 0)
+        {
+            memset(cgi_data, 0, sizeof(cgi_data));
+            memset(settings.network.ip_addr, 0, sizeof(settings.network.ip_addr));
+            cgi_get_varval(buffer, "ip", cgi_data, sizeof(cgi_data));
+            strcpy(settings.network.ip_addr, cgi_data);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            memset(settings.network.ip_mask, 0, sizeof(settings.network.ip_mask));
+            cgi_get_varval(buffer, "mask", cgi_data, sizeof(cgi_data));
+            strcpy(settings.network.ip_mask, cgi_data);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            memset(settings.network.ip_gtw, 0, sizeof(settings.network.ip_gtw));
+            cgi_get_varval(buffer, "gtw", cgi_data, sizeof(cgi_data));
+            strcpy(settings.network.ip_gtw, cgi_data);
+        }
+
+        /* Write the response using chunked transmission coding. */
+        response.content_type = HTTPSRV_CONTENT_TYPE_HTML;
+        /* Set content length to -1 to indicate unknown content length. */
+        response.content_length = -1;
+        response.data           = "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0 Transitional//EN\">";
+        response.data_length    = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data        = "<html><head><title>Success</title>";
+        response.data_length = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data        = "<meta http-equiv=\"refresh\" content=\"0; url=network.shtml\"></head><body></body></html>";
+        response.data_length = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data_length = 0;
+        HTTPSRV_cgi_write(&response);
+    }
+
+    return (response.content_length);
+}
+
+/* Common Gateway Interface callback for Reboot. */
+static int cgi_restart(HTTPSRV_CGI_REQ_STRUCT *param)
+{
     static TimerHandle_t reboot_timer = NULL;
 
     HTTPSRV_CGI_RES_STRUCT response = {0};
     response.ses_handle             = param->ses_handle;
     response.status_code            = HTTPSRV_CODE_OK;
 
-    /* Write the response using chunked transmission coding. */
-    response.content_type = HTTPSRV_CONTENT_TYPE_HTML;
-    /* Set content length to -1 to indicate unknown content length. */
-    response.content_length = -1;
-    response.data           = "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0 Transitional//EN\">";
-    response.data_length    = strlen(response.data);
-    HTTPSRV_cgi_write(&response);
-    response.data        = "<html><head><title>Going down for reboot</title>";
-    response.data_length = strlen(response.data);
-    HTTPSRV_cgi_write(&response);
-    response.data = "<meta http-equiv=\"refresh\" content=\"0; url=ota_reboot.html\"></head><body></body></html>";
-    response.data_length = strlen(response.data);
-    HTTPSRV_cgi_write(&response);
-    response.data_length = 0;
-    HTTPSRV_cgi_write(&response);
-
-    if (ota_status == OTA_STATUS_UPLOADED)
+    if (param->request_method == HTTPSRV_REQ_POST)
     {
-        /* There is an update waiting, instruct bootloader to test it */
-        status_t status;
-        status = bl_update_image_state(kSwapType_ReadyForTest);
-        PRINTF("update_image_state(%i): %i\r\n", kSwapType_ReadyForTest, status);
-    }
+        uint32_t length = 0;
+        uint32_t read;
+        char buffer[CGI_DATA_LENGTH_MAX] = {0};
+        char cgi_data[MIN_BUF_SIZE * 2];
 
-    if (reboot_timer == NULL)
-    {
-        /* Actual reboot is delayed to give the HTTP server a chance to send the content generated by CGI and gracefully
-         * close the connection */
-        reboot_timer = xTimerCreate("reboot_timer", pdMS_TO_TICKS(3000), pdFALSE, NULL, reboot_timer_callback);
-        xTimerStart(reboot_timer, 0);
+        length = param->content_length;
+        read = HTTPSRV_cgi_read(param->ses_handle, buffer, (length > sizeof(buffer)) ? sizeof(buffer) : length);
+
+        if (read > 0)
+        {
+            if (strncmp(buffer, "reboot", 6) == 0)
+            {
+                if (reboot_timer == NULL)
+                {
+                    /* Actual reboot is delayed to give the HTTP server a chance to send the content generated by CGI and gracefully
+                     * close the connection */
+                    reboot_timer = xTimerCreate("reboot_timer", pdMS_TO_TICKS(1000), pdFALSE, NULL, reboot_timer_callback);
+                    xTimerStart(reboot_timer, 0);
+                }
+            }
+            else if (strncmp(buffer, "save", 4) == 0)
+            {
+                PRINTF("save\r\n");
+            }
+            else if (strncmp(buffer, "reset", 5) == 0)
+            {
+                PRINTF("reset\r\n");
+            }
+        }
+
+        /* Write the response using chunked transmission coding. */
+        response.content_type = HTTPSRV_CONTENT_TYPE_HTML;
+        /* Set content length to -1 to indicate unknown content length. */
+        response.content_length = -1;
+        response.data           = "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0 Transitional//EN\">";
+        response.data_length    = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data        = "<html><head><title>Success</title>";
+        response.data_length = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data        = "<meta http-equiv=\"refresh\" content=\"0; url=reboot.shtml\"></head><body></body></html>";
+        response.data_length = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data_length = 0;
+        HTTPSRV_cgi_write(&response);
     }
 
     return (response.content_length);
 }
 
-/* Common Gateway Interface callback for accepting the update. */
-static int cgi_ota_accept(HTTPSRV_CGI_REQ_STRUCT *param)
+static bool cgi_get_varval(char *src, char *var_name, char *dst, uint32_t length)
 {
-    HTTPSRV_CGI_RES_STRUCT response = {0};
-    response.ses_handle             = param->ses_handle;
-    response.status_code            = HTTPSRV_CODE_OK;
+    char *name;
+    bool result;
+    uint32_t index;
+    uint32_t n_length;
 
-    /* Write the response using chunked transmission coding. */
-    response.content_type = HTTPSRV_CONTENT_TYPE_HTML;
-    /* Set content length to -1 to indicate unknown content length. */
-    response.content_length = -1;
-    response.data           = "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0 Transitional//EN\">";
-    response.data_length    = strlen(response.data);
-    HTTPSRV_cgi_write(&response);
-    response.data        = "<html><head><title>Accept update</title>";
-    response.data_length = strlen(response.data);
-    HTTPSRV_cgi_write(&response);
-    response.data        = "<meta http-equiv=\"refresh\" content=\"0; url=ota.shtml\"></head><body></body></html>";
-    response.data_length = strlen(response.data);
-    HTTPSRV_cgi_write(&response);
-    response.data_length = 0;
-    HTTPSRV_cgi_write(&response);
+    result = false;
+    dst[0] = 0;
+    name   = src;
 
-    if (1 || ota_status == OTA_STATUS_TESTING)
+    n_length = strlen(var_name);
+
+    while ((name != NULL) && ((name = strstr(name, var_name)) != NULL))
     {
-        /* There is an update under test, instruct bootloader to make it permanent */
-        status_t status;
-        status = bl_update_image_state(kSwapType_Permanent);
-        PRINTF("update_image_state(%i): %i\r\n", kSwapType_Permanent, status);
-        ota_status = OTA_STATUS_NONE;
+        if (name[n_length] == '=')
+        {
+            name += n_length + 1;
+
+            index = strcspn(name, "&");
+            if (index >= length)
+            {
+                index = length - 1;
+            }
+            strncpy(dst, name, index);
+            dst[index] = '\0';
+            result     = true;
+            break;
+        }
+        else
+        {
+            name = strchr(name, '&');
+        }
     }
 
-    return (response.content_length);
+    return (result);
+}
+
+/* Decode URL encoded string in place. */
+static void cgi_urldecode(char *url)
+{
+    char *src = url;
+    char *dst = url;
+
+    while (*src != '\0')
+    {
+        if ((*src == '%') && (isxdigit((unsigned char)*(src + 1))) && (isxdigit((unsigned char)*(src + 2))))
+        {
+            *src       = *(src + 1);
+            *(src + 1) = *(src + 2);
+            *(src + 2) = '\0';
+            *dst++     = strtol(src, NULL, 16);
+            src += 3;
+        }
+        else
+        {
+            *dst++ = *src++;
+        }
+    }
+    *dst = '\0';
 }
 
 #if HTTPSRV_CFG_MBEDTLS_ENABLE
 static HTTPSRV_TLS_PARAM_STRUCT tls_params;
 #endif
 
+/* set default settings for struct settings_t */
+static int settings_set_default(settings_t *set)
+{
+    strcpy(set->info.name, "IMPULS-3");
+    strcpy(set->info.sw_ver, "0.55");
+    strcpy(set->info.hw_ver, "3.55");
+    strcpy(set->info.sn, "0001");
+
+    strcpy(set->network.ip_addr, "192.168.0.203");
+    strcpy(set->network.ip_mask, "255.255.255.0");
+    strcpy(set->network.ip_gtw, "192.168.0.1");
+    strcpy(set->network.mac, "00:10:1A:22:00:01");
+
+    set->serial[0].baudrate = 9600;
+    set->serial[0].databits = 8;
+    set->serial[0].stopbits = 1;
+    set->serial[0].parity = PARITY_NONE;
+
+    set->serial[1].baudrate = 115200;
+    set->serial[1].databits = 8;
+    set->serial[1].stopbits = 1;
+    set->serial[1].parity = PARITY_EVEN;
+
+    set->gateway[0].mode = MODE_MODBUS_TCP_RTU;
+    set->gateway[0].port = 501;
+    set->gateway[0].timeout = 5;
+
+    set->gateway[1].mode = MODE_MODBUS_RTU;
+    set->gateway[1].port = 502;
+    set->gateway[1].timeout = 5;
+
+    return 0;
+}
 /*!
  * @brief Initializes server.
  */
@@ -874,7 +1302,10 @@ int main(void)
     {
         /* Device is executing in test mode */
         ota_status = OTA_STATUS_TESTING;
+        ota_set_permanent(ota_status);
     }
+
+    settings_set_default(&settings);
 
     PRINTF("Build " __DATE__ " " __TIME__ "\r\n");
 

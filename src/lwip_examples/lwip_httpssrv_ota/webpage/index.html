@@ -1,14 +1,9 @@
 <!DOCTYPE HTML SYSTEM>
 <html>
 <head>
-    <title>MCUXpresso SDK HTTP Server Example</title>
-
-    <style type="text/css">
-    <!--
-    @import"httpsrv.css";
-    -->
-    </style>
-
+    <title>ИМПУЛЬС-3</title>
+    <meta content="text/html; charset=utf-8" http-equiv=Content-Type>
+    <link rel="stylesheet" type="text/css" href="httpsrv.css">
     <script type="text/javascript" src="request.js"></script>
 
     <script type="text/javascript">
@@ -41,10 +36,10 @@
         <div id="page_header" class="gradient header_banner">
             <div class="header_container">
                 <div class="logo">
-                    <a href="http://www.nxp.com" title="NXP"><img src="NXP_logo.png" alt="NXP Semiconductor" width="150px" height="54px"></a>
+                    <a href="https://www.transmash-tomsk.ru/" title="TMT"><img src="logo.png" alt="Transmash-Tomsk" width="180px"></a>
                 </div>
                 <div class="header_text">
-                    MCUXpresso SDK HTTP server
+                    Источник питания ИМПУЛЬС-3
                 </div>
             </div>
         </div>
@@ -52,18 +47,22 @@
         <div class="page_body">
             <div class="menu">
             	<ul id="lnv">
-                    <li><button type="button" name="main_b" class="menu_button" onclick="content_load('welcome.html')">Welcome page</button></li>
-                    <li><button type="button" name="ota_b" class="menu_button" onclick="content_load('ota.shtml')">OTA Update</button></li>
+                    <li><button type="button" name="main_b" class="menu_button" onclick="content_load('main.shtml')">Состояние</button></li>
+                    <li><button type="button" name="rs485_b" class="menu_button" onclick="content_load('rs485.shtml')">RS-485</button></li>
+                    <li><button type="button" name="gateway_b" class="menu_button" onclick="content_load('gateway.shtml')">Шлюз</button></li>
+                    <li><button type="button" name="network_b" class="menu_button" onclick="content_load('network.shtml')">Сеть</button></li>
+                    <li><button type="button" name="ota_b" class="menu_button" onclick="content_load('ota.shtml')">Обновление</button></li>
+                    <li><button type="button" name="reboot_b" class="menu_button" onclick="content_load('reboot.shtml')">Перезагрузка</button></li>
             	</ul>
             </div>
 
             <div id="p_content" class="page_content">
-                <iframe id="content_frame" src="welcome.html" width="600px" style="border:none" onload="heightReset(this); autoResize(this);">&nbsp;</iframe>
+                <iframe id="content_frame" src="main.shtml" width="600px" style="border:none" onload="heightReset(this); autoResize(this);">&nbsp;</iframe>
             </div>
         </div>
 
         <div class="footer">
-            NXP Semiconductor, Inc. 2016,2019. All Rights Reserved.
+            ООО "Трансмаш-Томск" 2022. Все права защищены.
         </div>
 
     </div>

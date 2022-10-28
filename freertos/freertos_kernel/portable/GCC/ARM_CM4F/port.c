@@ -141,6 +141,9 @@ static void prvTaskExitError( void );
 
 /*-----------------------------------------------------------*/
 
+/* additional global tick counter ULL size */
+extern volatile uint64_t global_tick_counter;
+
 /* Each task maintains its own interrupt status in the critical nesting
  * variable. */
 static UBaseType_t uxCriticalNesting = 0xaaaaaaaa;
@@ -508,6 +511,8 @@ void xPortSysTickHandler( void )
         }
     }
     portENABLE_INTERRUPTS();
+
+    global_tick_counter++;
 }
 /*-----------------------------------------------------------*/
 
