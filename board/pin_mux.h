@@ -38,6 +38,7 @@ extern "C" {
 void BOARD_InitBootPins(void);
 
 #define BOARD_INITPINS_IOMUXC_GPR_GPR26_GPIO_MUX1_GPIO_SEL_MASK 0x04U /*!< GPIO1 and GPIO6 share same IO MUX function, GPIO_MUX1 selects one GPIO function: affected bits mask */
+#define BOARD_INITPINS_IOMUXC_GPR_GPR28_GPIO_MUX3_GPIO_SEL_MASK 0x022000U /*!< GPIO3 and GPIO8 share same IO MUX function, GPIO_MUX3 selects one GPIO function: affected bits mask */
 
 /* GPIO_AD_B0_13 (coord L14), UART1_RXD */
 /* Routed pin properties */
@@ -116,6 +117,49 @@ void BOARD_InitBootPins(void);
 #define BOARD_INITPINS_ENET_RST_PORT                                       GPIO1   /*!< PORT peripheral base pointer */
 #define BOARD_INITPINS_ENET_RST_PIN                                           2U   /*!< PORT pin number */
 #define BOARD_INITPINS_ENET_RST_PIN_MASK                              (1U << 2U)   /*!< PORT pin mask */
+
+/* GPIO_SD_B0_05 (coord J2), SD1_D3 */
+/* Routed pin properties */
+#define BOARD_INITPINS_OLED_RST_PERIPHERAL                                 GPIO3   /*!< Peripheral name */
+#define BOARD_INITPINS_OLED_RST_SIGNAL                                   gpio_io   /*!< Signal name */
+#define BOARD_INITPINS_OLED_RST_CHANNEL                                      17U   /*!< Signal channel */
+
+/* Symbols to be used with GPIO driver */
+#define BOARD_INITPINS_OLED_RST_GPIO                                       GPIO3   /*!< GPIO peripheral base pointer */
+#define BOARD_INITPINS_OLED_RST_GPIO_PIN                                     17U   /*!< GPIO pin number */
+#define BOARD_INITPINS_OLED_RST_GPIO_PIN_MASK                        (1U << 17U)   /*!< GPIO pin mask */
+#define BOARD_INITPINS_OLED_RST_PORT                                       GPIO3   /*!< PORT peripheral base pointer */
+#define BOARD_INITPINS_OLED_RST_PIN                                          17U   /*!< PORT pin number */
+#define BOARD_INITPINS_OLED_RST_PIN_MASK                             (1U << 17U)   /*!< PORT pin mask */
+
+/* GPIO_SD_B0_01 (coord J3), SD1_CLK/J24[3] */
+/* Routed pin properties */
+#define BOARD_INITPINS_OLED_DC_PERIPHERAL                                  GPIO3   /*!< Peripheral name */
+#define BOARD_INITPINS_OLED_DC_SIGNAL                                    gpio_io   /*!< Signal name */
+#define BOARD_INITPINS_OLED_DC_CHANNEL                                       13U   /*!< Signal channel */
+
+/* Symbols to be used with GPIO driver */
+#define BOARD_INITPINS_OLED_DC_GPIO                                        GPIO3   /*!< GPIO peripheral base pointer */
+#define BOARD_INITPINS_OLED_DC_GPIO_PIN                                      13U   /*!< GPIO pin number */
+#define BOARD_INITPINS_OLED_DC_GPIO_PIN_MASK                         (1U << 13U)   /*!< GPIO pin mask */
+#define BOARD_INITPINS_OLED_DC_PORT                                        GPIO3   /*!< PORT peripheral base pointer */
+#define BOARD_INITPINS_OLED_DC_PIN                                           13U   /*!< PORT pin number */
+#define BOARD_INITPINS_OLED_DC_PIN_MASK                              (1U << 13U)   /*!< PORT pin mask */
+
+/* GPIO_SD_B0_00 (coord J4), SD1_CMD/J24[6] */
+/* Routed pin properties */
+#define BOARD_INITPINS_SD1_CMD_PERIPHERAL                                 LPSPI1   /*!< Peripheral name */
+#define BOARD_INITPINS_SD1_CMD_SIGNAL                                        SCK   /*!< Signal name */
+
+/* GPIO_SD_B0_02 (coord J1), SD1_D0/J24[4]/SPI_MOSI/PWM */
+/* Routed pin properties */
+#define BOARD_INITPINS_SD1_D0_PERIPHERAL                                  LPSPI1   /*!< Peripheral name */
+#define BOARD_INITPINS_SD1_D0_SIGNAL                                         SDO   /*!< Signal name */
+
+/* GPIO_SD_B0_03 (coord K1), SD1_D1/J24[5]/SPI_MISO */
+/* Routed pin properties */
+#define BOARD_INITPINS_SD1_D1_PERIPHERAL                                  LPSPI1   /*!< Peripheral name */
+#define BOARD_INITPINS_SD1_D1_SIGNAL                                         SDI   /*!< Signal name */
 
 /*!
  * @brief Configures pin routing and optionally pin electrical features.
