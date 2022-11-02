@@ -21,6 +21,7 @@
 #include "pin_mux.h"
 #include "clock_config.h"
 #include "board.h"
+#include "peripherals.h"
 
 #include "ksdk_mbedtls.h"
 #include "httpsrv.h"
@@ -44,6 +45,7 @@
 #include "enet_ethernetif.h"
 
 #include "settings.h"
+#include "oled_display.h"
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
@@ -1270,6 +1272,24 @@ static void main_thread(void *arg)
 }
 
 /*!
+ * @brief The oled display function
+ */
+static void oled_display_thread(void *arg)
+{
+    LWIP_UNUSED_ARG(arg);
+
+    oled_display_init();
+
+    while (1)
+    {
+        oled_display_routine();
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+
+    vTaskDelete(NULL);
+}
+
+/*!
  * @brief Main function.
  */
 int main(void)
@@ -1281,6 +1301,7 @@ int main(void)
     BOARD_InitBootClocks();
     BOARD_InitDebugConsole();
     BOARD_InitModuleClock();
+    BOARD_InitBootPeripherals();
 
     IOMUXC_EnableMode(IOMUXC_GPR, kIOMUXC_GPR_ENET1TxClkOutputDir, true);
 
@@ -1311,6 +1332,9 @@ int main(void)
 
     /* create server thread in RTOS */
     if (sys_thread_new("main", main_thread, NULL, HTTPD_STACKSIZE, HTTPD_PRIORITY) == NULL)
+        LWIP_ASSERT("main(): Task creation failed.", 0);
+
+    if (sys_thread_new("oled_display", oled_display_thread, NULL, OLED_DISPLAY_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
         LWIP_ASSERT("main(): Task creation failed.", 0);
 
     /* run RTOS */
