@@ -7,6 +7,9 @@
  */
 
 #include "fsl_debug_console.h"
+#include "FreeRTOS.h"
+#include "portable.h"
+#include "semphr.h"
 
 #include "peripherals.h"
 #include "oled_display.h"
@@ -15,14 +18,16 @@
 #define TRANSFER_SIZE   (OLED_WIDTH * OLED_HEIGHT * 2)
 
 AT_NONCACHEABLE_SECTION_INIT(uint8_t masterTxData[TRANSFER_SIZE]) = {0};
-volatile bool isTransferCompleted  = false;
+SemaphoreHandle_t lpspi_event;
 
 /*!
  * @brief LPSPI1 Transfer Callback
  */
 void LPSPI1_MasterUserCallback(LPSPI_Type *base, lpspi_master_edma_handle_t *handle, status_t status, void *userData)
 {
-    isTransferCompleted = true;
+    BaseType_t reschedule;
+    (void)xSemaphoreGiveFromISR(lpspi_event, &reschedule);
+    portYIELD_FROM_ISR(reschedule);
 }
 
 /*!
@@ -43,12 +48,12 @@ static int spi_write(uint8_t *data, size_t data_size)
     masterXfer.dataSize = data_size;
     masterXfer.configFlags = kLPSPI_MasterPcs0 | kLPSPI_MasterByteSwap | kLPSPI_MasterPcsContinuous;
 
-    isTransferCompleted = false;
     LPSPI_MasterTransferEDMA(LPSPI1_PERIPHERAL, &LPSPI1_handle, &masterXfer);
 
     /* Wait until transfer completed */
-    while (!isTransferCompleted)
+    if (xSemaphoreTake(lpspi_event, portMAX_DELAY) != pdTRUE)
     {
+        return kStatus_Fail;
     }
 
     return kStatus_Success;
@@ -262,6 +267,7 @@ void oled_display_init(void)
     oled_write_t write;
 
     write.data = masterTxData;
+    lpspi_event = xSemaphoreCreateBinary();
 
     oled_display_reset();
     oled_display_config();

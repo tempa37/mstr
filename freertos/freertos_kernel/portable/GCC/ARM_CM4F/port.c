@@ -509,10 +509,9 @@ void xPortSysTickHandler( void )
              * the PendSV interrupt.  Pend the PendSV interrupt. */
             portNVIC_INT_CTRL_REG = portNVIC_PENDSVSET_BIT;
         }
+        global_tick_counter++;
     }
     portENABLE_INTERRUPTS();
-
-    global_tick_counter++;
 }
 /*-----------------------------------------------------------*/
 
