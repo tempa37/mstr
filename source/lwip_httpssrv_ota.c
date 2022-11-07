@@ -1303,8 +1303,8 @@ int main(void)
     BOARD_InitModuleClock();
     BOARD_InitBootPeripherals();
 
-    NVIC_SetPriority(LPSPI1_IRQn, 3);
-    NVIC_SetPriority(DMA0_DMA16_IRQn, 3);
+    NVIC_SetPriority(LPSPI1_IRQn, 8);
+    NVIC_SetPriority(DMA0_DMA16_IRQn, 8);
 
     IOMUXC_EnableMode(IOMUXC_GPR, kIOMUXC_GPR_ENET1TxClkOutputDir, true);
 

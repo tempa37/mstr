@@ -13,19 +13,20 @@
 
 #include "peripherals.h"
 #include "oled_display.h"
-#include "ImageData.h"
+#include "GUI_paint.h"
 
 #define TRANSFER_SIZE   (OLED_WIDTH * OLED_HEIGHT * 2)
 
-AT_NONCACHEABLE_SECTION_INIT(uint8_t masterTxData[TRANSFER_SIZE]) = {0};
-SemaphoreHandle_t lpspi_event;
+AT_NONCACHEABLE_SECTION_INIT(uint8_t edma_buffer[TRANSFER_SIZE]) = {0};
+static uint8_t image_buffer[TRANSFER_SIZE];
+SemaphoreHandle_t lpspi_event = NULL;
 
 /*!
  * @brief LPSPI1 Transfer Callback
  */
 void LPSPI1_MasterUserCallback(LPSPI_Type *base, lpspi_master_edma_handle_t *handle, status_t status, void *userData)
 {
-    BaseType_t reschedule;
+    BaseType_t reschedule = pdFALSE;
     (void)xSemaphoreGiveFromISR(lpspi_event, &reschedule);
     portYIELD_FROM_ISR(reschedule);
 }
@@ -81,10 +82,10 @@ static int oled_display_write(oled_write_t *write)
 
 static void oled_display_config(void)
 {
-    uint8_t *data = masterTxData;
+    uint8_t *data = edma_buffer;
     oled_write_t write;
 
-    write.data = masterTxData;
+    write.data = edma_buffer;
     // command lock
     data[0] = 0xFD;
     write.reg = REG_CMD;
@@ -263,10 +264,10 @@ static void oled_display_reset(void)
 
 void oled_display_init(void)
 {
-    uint8_t *data = masterTxData;
+    uint8_t *data = edma_buffer;
     oled_write_t write;
 
-    write.data = masterTxData;
+    write.data = edma_buffer;
     lpspi_event = xSemaphoreCreateBinary();
 
     oled_display_reset();
@@ -280,20 +281,20 @@ void oled_display_init(void)
     oled_display_write(&write);
 }
 
-void oled_display_clear(void)
+void oled_display_show(uint8_t x_start, uint8_t y_start, uint8_t x_end, uint8_t y_end)
 {
-    uint8_t *data = masterTxData;
+    uint8_t *data = edma_buffer;
     oled_write_t write;
 
-    write.data = masterTxData;
+    write.data = edma_buffer;
 
     data[0] = 0x15;
     write.reg = REG_CMD;
     write.data_size = 1;
     oled_display_write(&write);
 
-    data[0] = 0x00;
-    data[1] = 0x7F;
+    data[0] = x_start;
+    data[1] = x_end - 1;
     write.reg = REG_DATA;
     write.data_size = 2;
     oled_display_write(&write);
@@ -303,8 +304,8 @@ void oled_display_clear(void)
     write.data_size = 1;
     oled_display_write(&write);
 
-    data[0] = 0x00;
-    data[1] = 0x7F;
+    data[0] = y_start;
+    data[1] = y_end - 1;
     write.reg = REG_DATA;
     write.data_size = 2;
     oled_display_write(&write);
@@ -313,9 +314,18 @@ void oled_display_clear(void)
     write.reg = REG_CMD;
     write.data_size = 1;
     oled_display_write(&write);
+}
 
-    for (int i = 0; i < TRANSFER_SIZE; i++)
-        memset(data, 0, TRANSFER_SIZE);
+void oled_display_clear(void)
+{
+    uint8_t *data = edma_buffer;
+    oled_write_t write;
+
+    write.data = edma_buffer;
+
+    oled_display_show(0, 0, OLED_WIDTH, OLED_HEIGHT);
+
+    memset(data, 0, TRANSFER_SIZE);
 
     write.reg = REG_DATA;
     write.data_size = TRANSFER_SIZE / 2;
@@ -328,38 +338,13 @@ void oled_display_clear(void)
 
 void oled_display_render(const uint8_t *image)
 {
-    uint8_t *data = masterTxData;
+    uint8_t *data = edma_buffer;
     oled_write_t write;
     int idx = 0;
 
-    write.data = masterTxData;
+    write.data = edma_buffer;
 
-    data[0] = 0x15;
-    write.reg = REG_CMD;
-    write.data_size = 1;
-    oled_display_write(&write);
-
-    data[0] = 0x00;
-    data[1] = 0x7F;
-    write.reg = REG_DATA;
-    write.data_size = 2;
-    oled_display_write(&write);
-
-    data[0] = 0x75;
-    write.reg = REG_CMD;
-    write.data_size = 1;
-    oled_display_write(&write);
-
-    data[0] = 0x00;
-    data[1] = 0x7F;
-    write.reg = REG_DATA;
-    write.data_size = 2;
-    oled_display_write(&write);
-
-    data[0] = 0x5C;
-    write.reg = REG_CMD;
-    write.data_size = 1;
-    oled_display_write(&write);
+    oled_display_show(0, 0, OLED_WIDTH, OLED_HEIGHT);
 
     for (int i = 0; i < OLED_HEIGHT; i++)
     {
@@ -378,9 +363,50 @@ void oled_display_render(const uint8_t *image)
     oled_display_write(&write);
 }
 
+void oled_display_render_part(const uint8_t *image, uint8_t x_start, uint8_t y_start, uint8_t x_end, uint8_t y_end)
+{
+    uint8_t *data = edma_buffer;
+    oled_write_t write;
+    unsigned int idx = 0;
+
+    write.data = edma_buffer;
+
+    oled_display_show(x_start, y_start, x_end, y_end);
+
+    for (int i = 0; i < y_end - y_start; i++)
+    {
+        for (int j = 0; j < (x_end - x_start) * 2; j++)
+        {
+            data[idx++] = image[j + i * (x_end - x_start) * 2];
+        }
+    }
+
+    write.reg = REG_DATA;
+    write.data_size = idx;
+    oled_display_write(&write);
+}
+
 void oled_display_routine(void)
 {
+    uint8_t *image = image_buffer;
+
     oled_display_clear();
-    DELAY_MS(1000);
-    oled_display_render(gImage_1in5_rgb);
+
+    Paint_NewImage(image, OLED_WIDTH, OLED_HEIGHT, 0, BLACK);
+    Paint_SetScale(65);
+    Paint_SelectImage(image);
+    Paint_ClearWindows(0, 0, OLED_WIDTH, OLED_HEIGHT, BLACK);
+
+    while (1)
+    {
+        Paint_DrawString_EN(0, 0, "TRANSMASH-TOMSK", &Font12, BLACK, WHITE);
+        oled_display_render_part(image, 0, 0, OLED_WIDTH, 12);
+
+        DELAY_MS(1000);
+
+        Paint_DrawString_EN(0, 0, "GOOGLE", &Font12, BLACK, WHITE);
+        oled_display_render_part(image, 0, 0, OLED_WIDTH, 12);
+
+        DELAY_MS(1000);
+    }
 }
