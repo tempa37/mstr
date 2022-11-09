@@ -66,6 +66,10 @@ extern sFONT Font16;
 extern sFONT Font12;
 extern sFONT Font8;
 
+extern sFONT Courier10R;
+extern sFONT Courier12R;
+extern sFONT Courier16R;
+
 #ifdef __cplusplus
 }
 #endif

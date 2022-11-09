@@ -84,6 +84,7 @@
 #include <string.h> //memset()
 #include <math.h>
 #include <stdio.h>
+#include <stdbool.h>
 
 PAINT Paint;
 
@@ -571,6 +572,11 @@ void Paint_DrawChar(UWORD Xpoint, UWORD Ypoint, const char Acsii_Char,
     }// Write all
 }
 
+bool IsOneByteCyr(char iChar)
+{
+    return ((iChar < 0x80) || (iChar >= 0xc0));
+}
+
 /******************************************************************************
 function:	Display the string
 parameter:
@@ -604,7 +610,33 @@ void Paint_DrawString_EN(UWORD Xstart, UWORD Ystart, const char * pString,
             Xpoint = Xstart;
             Ypoint = Ystart;
         }
-        Paint_DrawChar(Xpoint, Ypoint, * pString, Font, Color_Background, Color_Foreground);
+
+        if (*pString > 0x7f) {
+            char cChar = pString[1];
+            if ((*pString >= 0xc0) && IsOneByteCyr(cChar)) {
+                cChar = *pString - 0xc0 + 0x81;
+                Paint_DrawChar(Xpoint, Ypoint, cChar, Font, Color_Background, Color_Foreground);
+            } else {
+                if (*pString == 0xd0) {
+                    if (cChar == 0x81) {
+                        cChar = 0x80;
+                    } else {
+                        cChar = cChar - 0x90 + 0x81;
+                    }
+                }
+                if (*pString == 0xd1) {
+                    if (cChar == 0x91) {
+                        cChar = 0xc1;
+                    } else {
+                        cChar = cChar - 0x80 + 0xb1;
+                    }
+                }
+                Paint_DrawChar(Xpoint, Ypoint, cChar, Font, Color_Background, Color_Foreground);
+                pString ++;
+            }
+        } else {
+            Paint_DrawChar(Xpoint, Ypoint, * pString, Font, Color_Background, Color_Foreground);
+        }
 
         //The next character of the address
         pString ++;

@@ -5,7 +5,7 @@
  *
  * Author: Ildar Valetov
  */
-
+#include <stdio.h>
 #include "fsl_debug_console.h"
 #include "FreeRTOS.h"
 #include "portable.h"
@@ -386,6 +386,117 @@ void oled_display_render_part(const uint8_t *image, uint8_t x_start, uint8_t y_s
     oled_display_write(&write);
 }
 
+static void oled_display_set_charge_val(bool charge, uint8_t value)
+{
+    const uint8_t percent[] = {12, 17, 22, 27, 32, 37, 42, 47, 52, 57, 63};
+    char buffer[16] = {0};
+    uint16_t color;
+    uint8_t width;
+
+    Paint_ClearWindows(8, 8, 63, 24, BLACK);
+    Paint_ClearWindows(80, 8, 120, 24, BLACK);
+    Paint_ClearWindows(22, 28, 106, 40, BLACK);
+
+    sprintf(buffer, "%u%%", value);
+    Paint_DrawString_EN(80, 8, buffer, &Courier16R, BLACK, WHITE);
+
+    if (charge)
+    {
+        color = GREEN;
+        if (value == 100)
+            Paint_DrawString_EN(36, 28, "заряжено", &Courier12R, BLACK, WHITE);
+        else
+            Paint_DrawString_EN(22, 28, "идёт зарядка", &Courier12R, BLACK, WHITE);
+    }
+    else
+    {
+        if (value > 20)
+            color = WHITE;
+        else
+            color = RED;
+    }
+
+    Paint_DrawRectangle(9, 9, percent[value / 10], 24, color, DOT_PIXEL_1X1, DRAW_FILL_FULL);
+}
+
+static void oled_display_set_input_type(bool battery)
+{
+    Paint_ClearWindows(4, 46, 124, 62, BLACK);
+
+    if (battery)
+    {
+        Paint_DrawString_EN(48, 46, "АКБ", &Courier16R, BLACK, WHITE);
+    }
+    else
+    {
+        Paint_DrawString_EN(4, 46, "ВХОДНАЯ СЕТЬ", &Courier16R, BLACK, WHITE);
+    }
+}
+
+static void oled_display_set_params(float voltage, float current)
+{
+    char buffer[16] = {0};
+
+    Paint_ClearWindows(55, 70, 90, 82, BLACK);
+    Paint_ClearWindows(55, 84, 90, 96, BLACK);
+
+    sprintf(buffer, "%.1fВ", voltage);
+    Paint_DrawString_EN(55, 70, buffer, &Courier12R, BLACK, WHITE);
+
+    memset(buffer, 0, sizeof(buffer));
+    sprintf(buffer, "%.1fА", current);
+    Paint_DrawString_EN(55, 84, buffer, &Courier12R, BLACK, WHITE);
+}
+
+static void oled_display_set_calibr(bool calibr)
+{
+    Paint_ClearWindows(16, 98, 114, 110, BLACK);
+
+    if (calibr)
+        Paint_DrawString_EN(16, 98, "нет калибровки", &Courier12R, BLACK, YELLOW);
+}
+
+static void oled_display_set_rs485(bool rs485_1, bool rs485_2)
+{
+    Paint_ClearWindows(6, 115, 64, 125, BLACK);
+
+    if (rs485_1)
+        Paint_DrawString_EN(6, 115, "RS-1", &Courier10R, BLACK, WHITE);
+
+    if (rs485_2)
+        Paint_DrawString_EN(40, 115, "RS-2", &Courier10R, BLACK, WHITE);
+}
+
+static void oled_display_set_batt_error(bool error)
+{
+    Paint_ClearWindows(4, 4, 120, 40, BLACK);
+
+    if (error)
+    {
+        Paint_DrawString_EN(29, 8, "нет АКБ", &Courier16R, BLACK, RED);
+    }
+    else
+    {
+        Paint_DrawRectangle(6, 6, 66, 26, WHITE, DOT_PIXEL_2X2, DRAW_FILL_EMPTY);
+        Paint_DrawRectangle(67, 10, 72, 23, WHITE, DOT_PIXEL_1X1, DRAW_FILL_FULL);
+    }
+}
+
+static void oled_display_set_sys_error(bool error)
+{
+    Paint_ClearWindows(4, 4, 124, 62, BLACK);
+
+    if (error)
+    {
+        Paint_DrawString_EN(33, 8, "ОШИБКА", &Courier16R, BLACK, RED);
+    }
+    else
+    {
+        Paint_DrawRectangle(6, 6, 66, 26, WHITE, DOT_PIXEL_2X2, DRAW_FILL_EMPTY);
+        Paint_DrawRectangle(67, 10, 72, 23, WHITE, DOT_PIXEL_1X1, DRAW_FILL_FULL);
+    }
+}
+
 void oled_display_routine(void)
 {
     uint8_t *image = image_buffer;
@@ -397,16 +508,72 @@ void oled_display_routine(void)
     Paint_SelectImage(image);
     Paint_ClearWindows(0, 0, OLED_WIDTH, OLED_HEIGHT, BLACK);
 
+    Paint_DrawRectangle(1, 1, 128, 128, WHITE, DOT_PIXEL_1X1, DRAW_FILL_EMPTY);
+
+    Paint_DrawRectangle(6, 6, 66, 26, WHITE, DOT_PIXEL_2X2, DRAW_FILL_EMPTY);
+    Paint_DrawRectangle(67, 10, 72, 23, WHITE, DOT_PIXEL_1X1, DRAW_FILL_FULL);
+    Paint_DrawString_EN(80, 8, "100%", &Courier16R, BLACK, WHITE);
+
+    Paint_DrawString_EN(22, 28, "идёт зарядка", &Courier12R, BLACK, WHITE);
+    Paint_DrawString_EN(4, 46, "ВХОДНАЯ СЕТЬ", &Courier16R, BLACK, WHITE);
+
+    Paint_DrawString_EN(6, 70, "Uвых = ", &Courier12R, BLACK, WHITE);
+    Paint_DrawString_EN(6, 84, "Iвых = ", &Courier12R, BLACK, WHITE);
+
+    Paint_DrawString_EN(55, 70, "12.4В", &Courier12R, BLACK, WHITE);
+    Paint_DrawString_EN(55, 84, "0.6А", &Courier12R, BLACK, WHITE);
+
+    Paint_DrawString_EN(16, 98, "нет калибровки", &Courier12R, BLACK, YELLOW);
+
+    Paint_DrawString_EN(6, 115, "RS-1", &Courier10R, BLACK, WHITE);
+    Paint_DrawString_EN(40, 115, "RS-2", &Courier10R, BLACK, WHITE);
+    Paint_DrawString_EN(100, 115, "v1.9", &Courier10R, BLACK, WHITE);
+
+    Paint_DrawRectangle(9, 9, 63, 24, GREEN, DOT_PIXEL_1X1, DRAW_FILL_FULL);
+
+    oled_display_render(image);
+
+    DELAY_MS(2000);
+
+    float voltage[] = {1.22, 12.144, 12.27, 14.45, 16.564, 24.324, 12.786, 12.874, 12.981, 14.653, 14.034};
+    float current[] = {0.11, 0.22, 0.33, 0.44, 0.55, 0.66, 0.76, 0.983, 1.23, 1.5674, 1.653};
+    bool rs485_1[] = {false, true, false, true, false, true, false, false, true, true, false};
+    bool rs485_2[] = {false, false, true, true, false, false, true, false, true, false, true};
+
     while (1)
     {
-        Paint_DrawString_EN(0, 0, "TRANSMASH-TOMSK", &Font12, BLACK, WHITE);
-        oled_display_render_part(image, 0, 0, OLED_WIDTH, 12);
+        for (int i = 0; i < 11; i++)
+        {
+            oled_display_set_charge_val(true, i * 10);
+            //oled_display_render_part(image, 0, 0, OLED_WIDTH, 40);
+            oled_display_set_input_type(false);
+            //oled_display_render_part(image, 0, 0, OLED_WIDTH, 62);
+            oled_display_set_params(voltage[i], current[i]);
+            oled_display_set_calibr(true);
+            oled_display_set_rs485(rs485_1[i], rs485_2[i]);
+            oled_display_render(image);
+            DELAY_MS(1000);
+        }
 
+        for (int i = 0; i < 11; i++)
+        {
+            oled_display_set_charge_val(false, i * 10);
+            //oled_display_render_part(image, 0, 0, OLED_WIDTH, 40);
+            oled_display_set_input_type(true);
+            //oled_display_render_part(image, 0, 0, OLED_WIDTH, 62);
+            oled_display_set_params(voltage[i], current[i]);
+            oled_display_set_calibr(false);
+            oled_display_set_rs485(rs485_1[i], rs485_2[i]);
+            oled_display_render(image);
+            DELAY_MS(1000);
+        }
+
+        oled_display_set_batt_error(true);
+        oled_display_render(image);
         DELAY_MS(1000);
-
-        Paint_DrawString_EN(0, 0, "GOOGLE", &Font12, BLACK, WHITE);
-        oled_display_render_part(image, 0, 0, OLED_WIDTH, 12);
-
+        oled_display_set_sys_error(true);
+        oled_display_render(image);
         DELAY_MS(1000);
+        oled_display_set_batt_error(false);
     }
 }
