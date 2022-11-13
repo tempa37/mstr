@@ -46,6 +46,7 @@
 
 #include "settings.h"
 #include "oled_display.h"
+#include "serial.h"
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
@@ -1290,6 +1291,24 @@ static void oled_display_thread(void *arg)
 }
 
 /*!
+ * @brief Serial port function
+ */
+static void serial_thread(void *arg)
+{
+    LWIP_UNUSED_ARG(arg);
+
+    serial_init();
+
+    while (1)
+    {
+        serial_routine();
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+
+    vTaskDelete(NULL);
+}
+
+/*!
  * @brief Main function.
  */
 int main(void)
@@ -1305,6 +1324,11 @@ int main(void)
 
     NVIC_SetPriority(LPSPI1_IRQn, 8);
     NVIC_SetPriority(DMA0_DMA16_IRQn, 8);
+    NVIC_SetPriority(DMA1_DMA17_IRQn, 8);
+
+    NVIC_SetPriority(LPUART2_IRQn, 7);
+    NVIC_SetPriority(DMA2_DMA18_IRQn, 7);
+    NVIC_SetPriority(DMA3_DMA19_IRQn, 7);
 
     IOMUXC_EnableMode(IOMUXC_GPR, kIOMUXC_GPR_ENET1TxClkOutputDir, true);
 
@@ -1338,6 +1362,9 @@ int main(void)
         LWIP_ASSERT("main(): Task creation failed.", 0);
 
     if (sys_thread_new("oled_display", oled_display_thread, NULL, OLED_DISPLAY_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
+        LWIP_ASSERT("main(): Task creation failed.", 0);
+
+    if (sys_thread_new("serial", serial_thread, NULL, SERIAL_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
         LWIP_ASSERT("main(): Task creation failed.", 0);
 
     /* run RTOS */

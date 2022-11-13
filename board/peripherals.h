@@ -15,6 +15,8 @@
 #include "fsl_clock.h"
 #include "fsl_lpspi.h"
 #include "fsl_lpspi_edma.h"
+#include "fsl_lpuart.h"
+#include "fsl_lpuart_edma.h"
 
 #if defined(__cplusplus)
 extern "C" {
@@ -49,6 +51,26 @@ extern "C" {
 #define LPSPI1_TX_DMAMUX_BASEADDR DMAMUX
 /* Used DMA device. */
 #define LPSPI1_TX_DMA_BASEADDR DMA0
+/* Definition of peripheral ID */
+#define LPUART2_PERIPHERAL LPUART2
+/* Definition of the clock source frequency */
+#define LPUART2_CLOCK_SOURCE 80000000UL
+/* LPUART2 eDMA source request. */
+#define LPUART2_RX_DMA_REQUEST kDmaRequestMuxLPUART2Rx
+/* Selected eDMA channel number. */
+#define LPUART2_RX_DMA_CHANNEL 2
+/* DMAMUX device that is used for muxing of the request. */
+#define LPUART2_RX_DMAMUX_BASEADDR DMAMUX
+/* Used DMA device. */
+#define LPUART2_RX_DMA_BASEADDR DMA0
+/* LPUART2 eDMA source request. */
+#define LPUART2_TX_DMA_REQUEST kDmaRequestMuxLPUART2Tx
+/* Selected eDMA channel number. */
+#define LPUART2_TX_DMA_CHANNEL 3
+/* DMAMUX device that is used for muxing of the request. */
+#define LPUART2_TX_DMAMUX_BASEADDR DMAMUX
+/* Used DMA device. */
+#define LPUART2_TX_DMA_BASEADDR DMA0
 
 /***********************************************************************************************************************
  * Global variables
@@ -58,12 +80,18 @@ extern const lpspi_master_config_t LPSPI1_config;
 extern edma_handle_t LPSPI1_RX_Handle;
 extern edma_handle_t LPSPI1_TX_Handle;
 extern lpspi_master_edma_handle_t LPSPI1_handle;
+extern const lpuart_config_t LPUART2_config;
+extern edma_handle_t LPUART2_RX_Handle;
+extern edma_handle_t LPUART2_TX_Handle;
+extern lpuart_edma_handle_t LPUART2_LPUART_eDMA_Handle;
 
 /***********************************************************************************************************************
  * Callback functions
  **********************************************************************************************************************/
 /* Master transfer callback function for component LPSPI1*/
 extern void LPSPI1_MasterUserCallback(LPSPI_Type *base, lpspi_master_edma_handle_t *handle, status_t status, void *userData);
+/* LPUART eDMA callback function for the LPUART2 component (init. function BOARD_InitPeripherals)*/
+extern void LPUART2_UserCallback(LPUART_Type *,lpuart_edma_handle_t *,status_t ,void *);
 
 /***********************************************************************************************************************
  * Initialization functions

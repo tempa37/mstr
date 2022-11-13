@@ -14,6 +14,8 @@ processor_version: 12.0.1
 board: MIMXRT1060-EVK
 pin_labels:
 - {pin_num: M11, pin_signal: GPIO_AD_B0_02, label: 'USB_OTG1_PWR/J24[2]', identifier: ENET_RST}
+- {pin_num: H14, pin_signal: GPIO_AD_B0_14, label: 'CAN2_TX/U12[1]', identifier: CAN2_TX;RS1_OUPUT}
+- {pin_num: L10, pin_signal: GPIO_AD_B0_15, label: 'CAN2_RX/U12[4]', identifier: CAN2_RX;RS1_INPUT}
 - {pin_num: J3, pin_signal: GPIO_SD_B0_01, label: 'SD1_CLK/J24[3]', identifier: SD1_CLK;OLED_DC}
 - {pin_num: H2, pin_signal: GPIO_SD_B0_04, label: SD1_D2, identifier: SD1_D2;OLED_DC}
 - {pin_num: J2, pin_signal: GPIO_SD_B0_05, label: SD1_D3, identifier: SD1_D3;OLED_RST}
@@ -74,6 +76,12 @@ BOARD_InitPins:
   - {pin_num: J3, peripheral: LPSPI1, signal: PCS0, pin_signal: GPIO_SD_B0_01, identifier: SD1_CLK}
   - {pin_num: H2, peripheral: GPIO3, signal: 'gpio_io, 16', pin_signal: GPIO_SD_B0_04, identifier: OLED_DC, direction: OUTPUT, pull_up_down_config: Pull_Up_100K_Ohm,
     pull_keeper_select: Pull, drive_strength: R0_5, slew_rate: Fast}
+  - {pin_num: L11, peripheral: LPUART2, signal: TX, pin_signal: GPIO_AD_B1_02}
+  - {pin_num: M12, peripheral: LPUART2, signal: RX, pin_signal: GPIO_AD_B1_03}
+  - {pin_num: L10, peripheral: GPIO1, signal: 'gpio_io, 15', pin_signal: GPIO_AD_B0_15, identifier: RS1_INPUT, direction: INPUT, pull_up_down_config: Pull_Up_100K_Ohm,
+    pull_keeper_select: Pull, drive_strength: R0_5, slew_rate: Fast}
+  - {pin_num: H14, peripheral: GPIO1, signal: 'gpio_io, 14', pin_signal: GPIO_AD_B0_14, identifier: RS1_OUPUT, direction: OUTPUT, pull_up_down_config: Pull_Up_100K_Ohm,
+    pull_keeper_select: Pull, drive_strength: R0_5, slew_rate: Fast}
  * BE CAREFUL MODIFYING THIS COMMENT - IT IS YAML SETTINGS FOR TOOLS ***********
  */
 
@@ -94,6 +102,24 @@ void BOARD_InitPins(void) {
   };
   /* Initialize GPIO functionality on GPIO_AD_B0_02 (pin M11) */
   GPIO_PinInit(GPIO1, 2U, &ENET_RST_config);
+
+  /* GPIO configuration of RS1_OUPUT on GPIO_AD_B0_14 (pin H14) */
+  gpio_pin_config_t RS1_OUPUT_config = {
+      .direction = kGPIO_DigitalOutput,
+      .outputLogic = 0U,
+      .interruptMode = kGPIO_NoIntmode
+  };
+  /* Initialize GPIO functionality on GPIO_AD_B0_14 (pin H14) */
+  GPIO_PinInit(GPIO1, 14U, &RS1_OUPUT_config);
+
+  /* GPIO configuration of RS1_INPUT on GPIO_AD_B0_15 (pin L10) */
+  gpio_pin_config_t RS1_INPUT_config = {
+      .direction = kGPIO_DigitalInput,
+      .outputLogic = 0U,
+      .interruptMode = kGPIO_NoIntmode
+  };
+  /* Initialize GPIO functionality on GPIO_AD_B0_15 (pin L10) */
+  GPIO_PinInit(GPIO1, 15U, &RS1_INPUT_config);
 
   /* GPIO configuration of OLED_DC on GPIO_SD_B0_04 (pin H2) */
   gpio_pin_config_t OLED_DC_config = {
@@ -116,6 +142,10 @@ void BOARD_InitPins(void) {
   IOMUXC_SetPinMux(IOMUXC_GPIO_AD_B0_02_GPIO1_IO02, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_AD_B0_12_LPUART1_TX, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_AD_B0_13_LPUART1_RX, 0U); 
+  IOMUXC_SetPinMux(IOMUXC_GPIO_AD_B0_14_GPIO1_IO14, 0U); 
+  IOMUXC_SetPinMux(IOMUXC_GPIO_AD_B0_15_GPIO1_IO15, 0U); 
+  IOMUXC_SetPinMux(IOMUXC_GPIO_AD_B1_02_LPUART2_TX, 0U); 
+  IOMUXC_SetPinMux(IOMUXC_GPIO_AD_B1_03_LPUART2_RX, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_B0_00_ENET2_MDC, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_B0_01_ENET2_MDIO, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_B1_04_ENET_RX_DATA00, 0U); 
@@ -143,6 +173,8 @@ void BOARD_InitPins(void) {
   IOMUXC_SetPinConfig(IOMUXC_GPIO_AD_B0_02_GPIO1_IO02, 0xB0A9U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_AD_B0_12_LPUART1_TX, 0x10B0U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_AD_B0_13_LPUART1_RX, 0x10B0U); 
+  IOMUXC_SetPinConfig(IOMUXC_GPIO_AD_B0_14_GPIO1_IO14, 0xB0A9U); 
+  IOMUXC_SetPinConfig(IOMUXC_GPIO_AD_B0_15_GPIO1_IO15, 0xB0A9U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_B0_00_ENET2_MDC, 0xB0E9U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_B0_01_ENET2_MDIO, 0xB829U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_B1_04_ENET_RX_DATA00, 0xB0E9U); 

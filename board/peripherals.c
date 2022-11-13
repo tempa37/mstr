@@ -77,6 +77,8 @@ instance:
     - dma_table:
       - 0: []
       - 1: []
+      - 2: []
+      - 3: []
     - edma_channels: []
     - errInterruptConfig:
       - enableErrInterrupt: 'false'
@@ -143,14 +145,14 @@ instance:
     - clockSource: 'LpspiClock'
     - clockSourceFreq: 'BOARD_BootClockRUN'
     - master:
-      - baudRate: '500000'
+      - baudRate: '1000000'
       - bitsPerFrame: '8'
       - cpol: 'kLPSPI_ClockPolarityActiveHigh'
       - cpha: 'kLPSPI_ClockPhaseFirstEdge'
       - direction: 'kLPSPI_MsbFirst'
-      - pcsToSckDelayInNanoSec: '1000'
-      - lastSckToPcsDelayInNanoSec: '1000'
-      - betweenTransferDelayInNanoSec: '1000'
+      - pcsToSckDelayInNanoSec: '500'
+      - lastSckToPcsDelayInNanoSec: '500'
+      - betweenTransferDelayInNanoSec: '500'
       - whichPcs: 'kLPSPI_Pcs0'
       - pcsActiveHighOrLow: 'kLPSPI_PcsActiveLow'
       - pinCfg: 'kLPSPI_SdiInSdoOut'
@@ -160,7 +162,6 @@ instance:
       - kLPSPI_Pcs1Active: 'kLPSPI_PcsActiveLow'
       - kLPSPI_Pcs2Active: 'kLPSPI_PcsActiveLow'
       - kLPSPI_Pcs3Active: 'kLPSPI_PcsActiveLow'
-    - quick_selection: 'qs_master'
   - edma:
     - channels:
       - enableReceive: 'true'
@@ -194,14 +195,14 @@ instance:
  * BE CAREFUL MODIFYING THIS COMMENT - IT IS YAML SETTINGS FOR TOOLS **********/
 /* clang-format on */
 const lpspi_master_config_t LPSPI1_config = {
-  .baudRate = 500000UL,
+  .baudRate = 1000000UL,
   .bitsPerFrame = 8UL,
   .cpol = kLPSPI_ClockPolarityActiveHigh,
   .cpha = kLPSPI_ClockPhaseFirstEdge,
   .direction = kLPSPI_MsbFirst,
-  .pcsToSckDelayInNanoSec = 1000UL,
-  .lastSckToPcsDelayInNanoSec = 1000UL,
-  .betweenTransferDelayInNanoSec = 1000UL,
+  .pcsToSckDelayInNanoSec = 500UL,
+  .lastSckToPcsDelayInNanoSec = 500UL,
+  .betweenTransferDelayInNanoSec = 500UL,
   .whichPcs = kLPSPI_Pcs0,
   .pcsActiveHighOrLow = kLPSPI_PcsActiveLow,
   .pinCfg = kLPSPI_SdiInSdoOut,
@@ -209,7 +210,7 @@ const lpspi_master_config_t LPSPI1_config = {
 };
 edma_handle_t LPSPI1_RX_Handle;
 edma_handle_t LPSPI1_TX_Handle;
-AT_NONCACHEABLE_SECTION_INIT(lpspi_master_edma_handle_t LPSPI1_handle) = {0};
+lpspi_master_edma_handle_t LPSPI1_handle;
 
 static void LPSPI1_init(void) {
   LPSPI_MasterInit(LPSPI1_PERIPHERAL, &LPSPI1_config, LPSPI1_CLOCK_FREQ);
@@ -229,6 +230,115 @@ static void LPSPI1_init(void) {
 }
 
 /***********************************************************************************************************************
+ * LPUART2 initialization code
+ **********************************************************************************************************************/
+/* clang-format off */
+/* TEXT BELOW IS USED AS SETTING FOR TOOLS *************************************
+instance:
+- name: 'LPUART2'
+- type: 'lpuart'
+- mode: 'edma'
+- custom_name_enabled: 'false'
+- type_id: 'lpuart_bf01db7d964092f3cf860852cba17f7e'
+- functional_group: 'BOARD_InitPeripherals'
+- peripheral: 'LPUART2'
+- config_sets:
+  - lpuartConfig_t:
+    - lpuartConfig:
+      - clockSource: 'LpuartClock'
+      - lpuartSrcClkFreq: 'BOARD_BootClockRUN'
+      - baudRate_Bps: '115200'
+      - parityMode: 'kLPUART_ParityDisabled'
+      - dataBitsCount: 'kLPUART_EightDataBits'
+      - isMsb: 'false'
+      - stopBitCount: 'kLPUART_OneStopBit'
+      - enableMatchAddress1: 'false'
+      - matchAddress1: '0'
+      - enableMatchAddress2: 'false'
+      - matchAddress2: '0'
+      - txFifoWatermark: '3'
+      - rxFifoWatermark: '1'
+      - enableRxRTS: 'false'
+      - enableTxCTS: 'false'
+      - txCtsSource: 'kLPUART_CtsSourcePin'
+      - txCtsConfig: 'kLPUART_CtsSampleAtStart'
+      - rxIdleType: 'kLPUART_IdleTypeStopBit'
+      - rxIdleConfig: 'kLPUART_IdleCharacter4'
+      - enableTx: 'true'
+      - enableRx: 'true'
+  - edmaCfg:
+    - edma_channels:
+      - enable_rx_edma_channel: 'true'
+      - edma_rx_channel:
+        - uid: '1667983437782'
+        - eDMAn: '2'
+        - eDMA_source: 'kDmaRequestMuxLPUART2Rx'
+        - enableTriggerPIT: 'false'
+        - init_channel_priority: 'false'
+        - edma_channel_Preemption:
+          - enableChannelPreemption: 'false'
+          - enablePreemptAbility: 'false'
+          - channelPriority: '0'
+        - enable_custom_name: 'false'
+      - enable_tx_edma_channel: 'true'
+      - edma_tx_channel:
+        - uid: '1667983437782'
+        - eDMAn: '3'
+        - eDMA_source: 'kDmaRequestMuxLPUART2Tx'
+        - enableTriggerPIT: 'false'
+        - init_channel_priority: 'false'
+        - edma_channel_Preemption:
+          - enableChannelPreemption: 'false'
+          - enablePreemptAbility: 'false'
+          - channelPriority: '0'
+        - enable_custom_name: 'false'
+    - lpuart_edma_handle:
+      - enable_custom_name: 'false'
+      - init_callback: 'true'
+      - callback_fcn: 'LPUART2_UserCallback'
+      - user_data: ''
+ * BE CAREFUL MODIFYING THIS COMMENT - IT IS YAML SETTINGS FOR TOOLS **********/
+/* clang-format on */
+const lpuart_config_t LPUART2_config = {
+  .baudRate_Bps = 115200UL,
+  .parityMode = kLPUART_ParityDisabled,
+  .dataBitsCount = kLPUART_EightDataBits,
+  .isMsb = false,
+  .stopBitCount = kLPUART_OneStopBit,
+  .txFifoWatermark = 3U,
+  .rxFifoWatermark = 0U,
+  .enableRxRTS = false,
+  .enableTxCTS = false,
+  .txCtsSource = kLPUART_CtsSourcePin,
+  .txCtsConfig = kLPUART_CtsSampleAtStart,
+  .rxIdleType = kLPUART_IdleTypeStopBit,
+  .rxIdleConfig = kLPUART_IdleCharacter4,
+  .enableTx = true,
+  .enableRx = true
+};
+edma_handle_t LPUART2_RX_Handle;
+edma_handle_t LPUART2_TX_Handle;
+lpuart_edma_handle_t LPUART2_LPUART_eDMA_Handle;
+
+static void LPUART2_init(void) {
+  LPUART_Init(LPUART2_PERIPHERAL, &LPUART2_config, LPUART2_CLOCK_SOURCE);
+  /* Set the source kDmaRequestMuxLPUART2Rx request in the DMAMUX */
+  DMAMUX_SetSource(LPUART2_RX_DMAMUX_BASEADDR, LPUART2_RX_DMA_CHANNEL, LPUART2_RX_DMA_REQUEST);
+  /* Enable the channel 2 in the DMAMUX */
+  DMAMUX_EnableChannel(LPUART2_RX_DMAMUX_BASEADDR, LPUART2_RX_DMA_CHANNEL);
+  /* Set the source kDmaRequestMuxLPUART2Tx request in the DMAMUX */
+  DMAMUX_SetSource(LPUART2_TX_DMAMUX_BASEADDR, LPUART2_TX_DMA_CHANNEL, LPUART2_TX_DMA_REQUEST);
+  /* Enable the channel 3 in the DMAMUX */
+  DMAMUX_EnableChannel(LPUART2_TX_DMAMUX_BASEADDR, LPUART2_TX_DMA_CHANNEL);
+  /* Create the eDMA LPUART2_RX_Handle handle */
+  EDMA_CreateHandle(&LPUART2_RX_Handle, LPUART2_RX_DMA_BASEADDR, LPUART2_RX_DMA_CHANNEL);
+  /* Create the eDMA LPUART2_TX_Handle handle */
+  EDMA_CreateHandle(&LPUART2_TX_Handle, LPUART2_TX_DMA_BASEADDR, LPUART2_TX_DMA_CHANNEL);
+  /* Create the LPUART eDMA handle */
+  LPUART_TransferCreateHandleEDMA(LPUART2_PERIPHERAL, &LPUART2_LPUART_eDMA_Handle, LPUART2_UserCallback, NULL, &LPUART2_TX_Handle, &LPUART2_RX_Handle);
+}
+
+/***********************************************************************************************************************
  * Initialization functions
  **********************************************************************************************************************/
 void BOARD_InitPeripherals(void)
@@ -240,6 +350,7 @@ void BOARD_InitPeripherals(void)
   /* Initialize components */
   //DMA0_init();
   LPSPI1_init();
+  LPUART2_init();
 }
 
 /***********************************************************************************************************************

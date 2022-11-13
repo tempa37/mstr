@@ -37,7 +37,7 @@ extern "C" {
  */
 void BOARD_InitBootPins(void);
 
-#define BOARD_INITPINS_IOMUXC_GPR_GPR26_GPIO_MUX1_GPIO_SEL_MASK 0x04U /*!< GPIO1 and GPIO6 share same IO MUX function, GPIO_MUX1 selects one GPIO function: affected bits mask */
+#define BOARD_INITPINS_IOMUXC_GPR_GPR26_GPIO_MUX1_GPIO_SEL_MASK 0xC004U /*!< GPIO1 and GPIO6 share same IO MUX function, GPIO_MUX1 selects one GPIO function: affected bits mask */
 #define BOARD_INITPINS_IOMUXC_GPR_GPR28_GPIO_MUX3_GPIO_SEL_MASK 0x030000U /*!< GPIO3 and GPIO8 share same IO MUX function, GPIO_MUX3 selects one GPIO function: affected bits mask */
 
 /* GPIO_AD_B0_13 (coord L14), UART1_RXD */
@@ -165,6 +165,44 @@ void BOARD_InitBootPins(void);
 #define BOARD_INITPINS_OLED_DC_PORT                                        GPIO3   /*!< PORT peripheral base pointer */
 #define BOARD_INITPINS_OLED_DC_PIN                                           16U   /*!< PORT pin number */
 #define BOARD_INITPINS_OLED_DC_PIN_MASK                              (1U << 16U)   /*!< PORT pin mask */
+
+/* GPIO_AD_B1_02 (coord L11), SPDIF_OUT/J22[7] */
+/* Routed pin properties */
+#define BOARD_INITPINS_SPDIF_OUT_PERIPHERAL                              LPUART2   /*!< Peripheral name */
+#define BOARD_INITPINS_SPDIF_OUT_SIGNAL                                       TX   /*!< Signal name */
+
+/* GPIO_AD_B1_03 (coord M12), SPDIF_IN/J22[8] */
+/* Routed pin properties */
+#define BOARD_INITPINS_SPDIF_IN_PERIPHERAL                               LPUART2   /*!< Peripheral name */
+#define BOARD_INITPINS_SPDIF_IN_SIGNAL                                        RX   /*!< Signal name */
+
+/* GPIO_AD_B0_15 (coord L10), CAN2_RX/U12[4] */
+/* Routed pin properties */
+#define BOARD_INITPINS_RS1_INPUT_PERIPHERAL                                GPIO1   /*!< Peripheral name */
+#define BOARD_INITPINS_RS1_INPUT_SIGNAL                                  gpio_io   /*!< Signal name */
+#define BOARD_INITPINS_RS1_INPUT_CHANNEL                                     15U   /*!< Signal channel */
+
+/* Symbols to be used with GPIO driver */
+#define BOARD_INITPINS_RS1_INPUT_GPIO                                      GPIO1   /*!< GPIO peripheral base pointer */
+#define BOARD_INITPINS_RS1_INPUT_GPIO_PIN                                    15U   /*!< GPIO pin number */
+#define BOARD_INITPINS_RS1_INPUT_GPIO_PIN_MASK                       (1U << 15U)   /*!< GPIO pin mask */
+#define BOARD_INITPINS_RS1_INPUT_PORT                                      GPIO1   /*!< PORT peripheral base pointer */
+#define BOARD_INITPINS_RS1_INPUT_PIN                                         15U   /*!< PORT pin number */
+#define BOARD_INITPINS_RS1_INPUT_PIN_MASK                            (1U << 15U)   /*!< PORT pin mask */
+
+/* GPIO_AD_B0_14 (coord H14), CAN2_TX/U12[1] */
+/* Routed pin properties */
+#define BOARD_INITPINS_RS1_OUPUT_PERIPHERAL                                GPIO1   /*!< Peripheral name */
+#define BOARD_INITPINS_RS1_OUPUT_SIGNAL                                  gpio_io   /*!< Signal name */
+#define BOARD_INITPINS_RS1_OUPUT_CHANNEL                                     14U   /*!< Signal channel */
+
+/* Symbols to be used with GPIO driver */
+#define BOARD_INITPINS_RS1_OUPUT_GPIO                                      GPIO1   /*!< GPIO peripheral base pointer */
+#define BOARD_INITPINS_RS1_OUPUT_GPIO_PIN                                    14U   /*!< GPIO pin number */
+#define BOARD_INITPINS_RS1_OUPUT_GPIO_PIN_MASK                       (1U << 14U)   /*!< GPIO pin mask */
+#define BOARD_INITPINS_RS1_OUPUT_PORT                                      GPIO1   /*!< PORT peripheral base pointer */
+#define BOARD_INITPINS_RS1_OUPUT_PIN                                         14U   /*!< PORT pin number */
+#define BOARD_INITPINS_RS1_OUPUT_PIN_MASK                            (1U << 14U)   /*!< PORT pin mask */
 
 /*!
  * @brief Configures pin routing and optionally pin electrical features.
