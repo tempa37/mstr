@@ -11,6 +11,7 @@
 #include "portable.h"
 #include "semphr.h"
 #include "serial.h"
+#include "modbus.h"
 
 #define LPUART_TRANSFER_SIZE    512
 
@@ -110,6 +111,15 @@ void serial_init(void)
 
 void serial_routine(void)
 {
+    modbus_data_t mb_data;
+    uint32_t len;
+
+    static uint16_t data[5] = {0, 1, 2, 3, 4};
+
+    mb_data.rx = rx_edma_buff;
+    mb_data.tx = tx_edma_buff;
+    mb_data.data = data;
+
     RS485(INPUT);
     LPUART_ReceiveEDMA(LPUART2, &LPUART2_LPUART_eDMA_Handle, &recv_xfer);
 
@@ -117,20 +127,22 @@ void serial_routine(void)
     {
         if (xSemaphoreTake(lpuart_event, portMAX_DELAY) == pdTRUE)
         {
-            tx_edma_buff[0] = 0x01;
-            tx_edma_buff[1] = 0x03;
-            tx_edma_buff[2] = 0x04;
-            tx_edma_buff[3] = 0x03;
-            tx_edma_buff[4] = 0xE8;
-            tx_edma_buff[5] = 0x13;
-            tx_edma_buff[6] = 0x88;
-            tx_edma_buff[7] = 0x77;
-            tx_edma_buff[8] = 0x15;
-            send_xfer.data = tx_edma_buff;
-            send_xfer.dataSize = 9;
+            modbus_rtu_read(&mb_data);
+            len = modbus_rtu_response(&mb_data);
 
-            RS485(OUTPUT);
-            LPUART_SendEDMA(LPUART2, &LPUART2_LPUART_eDMA_Handle, &send_xfer);
+            if (len)
+            {
+                send_xfer.data = tx_edma_buff;
+                send_xfer.dataSize = len;
+
+                RS485(OUTPUT);
+                LPUART_SendEDMA(LPUART2, &LPUART2_LPUART_eDMA_Handle, &send_xfer);
+            }
+            data[0]++;
+            data[1]++;
+            data[2]++;
+            data[3]++;
+            data[4]++;
         }
     }
 }
