@@ -47,6 +47,7 @@
 #include "settings.h"
 #include "oled_display.h"
 #include "serial.h"
+#include "tcp_server.h"
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
@@ -1309,6 +1310,25 @@ static void serial_thread(void *arg)
 }
 
 /*!
+ * @brief TCP server function
+ */
+static void tcp_server_thread(void *arg)
+{
+    LWIP_UNUSED_ARG(arg);
+    int socket;
+
+    socket = tcp_server_init();
+
+    while (1)
+    {
+        tcp_server_routine(socket);
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+
+    vTaskDelete(NULL);
+}
+
+/*!
  * @brief Main function.
  */
 int main(void)
@@ -1366,6 +1386,9 @@ int main(void)
 
     if (sys_thread_new("serial", serial_thread, NULL, SERIAL_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
         LWIP_ASSERT("main(): Task creation failed.", 0);
+
+    if (sys_thread_new("tcp_server", tcp_server_thread, NULL, TCP_SERVER_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
+            LWIP_ASSERT("main(): Task creation failed.", 0);
 
     /* run RTOS */
     vTaskStartScheduler();

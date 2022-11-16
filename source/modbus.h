@@ -15,6 +15,12 @@
 #define MODBUS_EXCEPT_CODE              2
 #define MODBUS_EXCEPT_CRC               3
 
+#define MODBUS_TRANSACTION_ID           0
+#define MODBUS_PROTOCOL_ID              2
+#define MODBUS_MESSAGE_LENGHT           4
+
+#define MODBUS_TCP_MBAP_HEADER          6
+
 typedef enum modbus_slave_error {
     NO_RESPONSE = 0x00,
     ILLEGAL_FUNCTION = 0x01,
@@ -46,6 +52,16 @@ struct modbus_rtu {
     uint16_t crc;
 } __attribute__((packed));
 
+struct modbus_tcp {
+    uint16_t trans_id;
+    uint16_t proto_id;
+    uint16_t lenght;
+    uint8_t unit_id;
+    uint8_t func_code;
+    uint16_t reg_addr;
+    uint16_t reg_num;
+} __attribute__((packed));
+
 typedef struct modbus_settings {
     uint8_t slave_id;
     uint8_t func_code;
@@ -63,5 +79,7 @@ typedef struct modbus_data {
 
 void modbus_rtu_read(modbus_data_t *mbd);
 uint32_t modbus_rtu_response(modbus_data_t *mbd);
+void modbus_tcp_read(modbus_data_t *mbd);
+uint32_t modbus_tcp_response(modbus_data_t *mbd);
 
 #endif /* _MODBUS_H_ */

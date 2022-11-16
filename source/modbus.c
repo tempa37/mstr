@@ -130,7 +130,7 @@ static modbus_slave_error_t modbus_set_exception(modbus_status_t status)
     return mb_err;
 }
 
-static uint32_t modbus_except_write(modbus_data_t *mbd, struct modbus_rtu *recv)
+static uint32_t modbus_rtu_except_write(modbus_data_t *mbd, struct modbus_rtu *recv)
 {
     uint8_t *send = mbd->tx;
     uint16_t crc;
@@ -189,13 +189,122 @@ uint32_t modbus_rtu_response(modbus_data_t *mbd)
     {
         mbd->err = modbus_set_exception(mbd->stat);
         if (mbd->err != NO_RESPONSE)
-            len = modbus_except_write(mbd, &recv);
+            len = modbus_rtu_except_write(mbd, &recv);
         else
             return 0;
     }
     else
     {
         len = modbus_rtu_write(mbd, &recv);
+    }
+
+    return len;
+}
+
+static modbus_status_t modbus_tcp_validate(uint8_t *data)
+{
+    struct modbus_tcp tcp;
+    struct modbus_tcp *adu = (struct modbus_tcp *)data;
+
+    tcp.unit_id = adu->unit_id;
+    tcp.func_code = adu->func_code;
+    tcp.reg_addr = swap_b16(adu->reg_addr);
+    tcp.reg_num = swap_b16(adu->reg_num);
+
+    if (tcp.unit_id != mb_set.slave_id)
+        return MODBUS_SLAVE_ID_ERROR;
+
+    if (tcp.func_code != mb_set.func_code)
+        return MODBUS_FUNC_CODE_ERROR;
+
+    if ((tcp.reg_addr < mb_set.reg_addr_start) || (tcp.reg_addr >= (mb_set.reg_addr_start + mb_set.reg_num_max)))
+        return MODBUS_REG_ADDR_ERROR;
+
+    if ((tcp.reg_num > mb_set.reg_num_max) || ((tcp.reg_addr + tcp.reg_num) > (mb_set.reg_addr_start + mb_set.reg_num_max)))
+        return MODBUS_REG_NUM_ERROR;
+
+    return MODBUS_OK;
+}
+
+void modbus_tcp_read(modbus_data_t *mbd)
+{
+    mbd->stat = modbus_tcp_validate(mbd->rx);
+}
+
+static uint32_t modbus_tcp_except_write(modbus_data_t *mbd, struct modbus_tcp *recv)
+{
+    uint8_t *send = mbd->tx;
+
+    send[MODBUS_TRANSACTION_ID] = (uint8_t)((recv->trans_id & 0xFF00) >> 8);
+    send[MODBUS_TRANSACTION_ID + 1] = (uint8_t)(recv->trans_id & 0x00FF);
+    send[MODBUS_PROTOCOL_ID] = (uint8_t)((recv->proto_id & 0xFF00) >> 8);
+    send[MODBUS_PROTOCOL_ID + 1] = (uint8_t)(recv->proto_id & 0x00FF);
+    send[MODBUS_MESSAGE_LENGHT] = 0;
+    send[MODBUS_MESSAGE_LENGHT + 1] = 3;
+    send[MODBUS_TCP_MBAP_HEADER + MODBUS_SLAVE_ID] = recv->unit_id;
+    send[MODBUS_TCP_MBAP_HEADER + MODBUS_FUNC_CODE] = recv->func_code | 0x80;
+    send[MODBUS_TCP_MBAP_HEADER + MODBUS_EXCEPT_CODE] = (uint8_t)mbd->err;
+
+    return 9;
+}
+
+static uint32_t modbus_tcp_write(modbus_data_t *mbd, struct modbus_tcp *recv)
+{
+    uint8_t *send = mbd->tx;
+    uint16_t data_idx;
+    uint32_t len;
+    uint16_t lenght;
+
+    send[MODBUS_TRANSACTION_ID] = (uint8_t)((recv->trans_id & 0xFF00) >> 8);
+    send[MODBUS_TRANSACTION_ID + 1] = (uint8_t)(recv->trans_id & 0x00FF);
+    send[MODBUS_PROTOCOL_ID] = (uint8_t)((recv->proto_id & 0xFF00) >> 8);
+    send[MODBUS_PROTOCOL_ID + 1] = (uint8_t)(recv->proto_id & 0x00FF);
+    send[MODBUS_TCP_MBAP_HEADER + MODBUS_SLAVE_ID] = recv->unit_id;
+    send[MODBUS_TCP_MBAP_HEADER + MODBUS_FUNC_CODE] = recv->func_code;
+    send[MODBUS_TCP_MBAP_HEADER + MODBUS_DATA_NUM] = (uint8_t)(recv->reg_num * 2);
+
+    data_idx = recv->reg_addr - mb_set.reg_addr_start;
+    len = 9;
+
+    for (uint16_t i = 0; i < recv->reg_num; i++)
+    {
+        send[MODBUS_TCP_MBAP_HEADER + MODBUS_DATA_BYTE + i * 2] = (uint8_t)((mbd->data[data_idx] & 0xFF00) >> 8);
+        send[MODBUS_TCP_MBAP_HEADER + MODBUS_DATA_BYTE + i * 2 + 1] = (uint8_t)(mbd->data[data_idx++] & 0x00FF);
+        len += 2;
+    }
+
+    lenght = (uint16_t)(len - MODBUS_TCP_MBAP_HEADER);
+    send[MODBUS_MESSAGE_LENGHT] = (uint8_t)((lenght & 0xFF00) >> 8);
+    send[MODBUS_MESSAGE_LENGHT + 1] = (uint8_t)(lenght & 0x00FF);
+
+    return len;
+}
+
+uint32_t modbus_tcp_response(modbus_data_t *mbd)
+{
+    uint32_t len;
+    struct modbus_tcp recv;
+    struct modbus_tcp *adu = (struct modbus_tcp *)mbd->rx;
+
+    recv.trans_id = swap_b16(adu->trans_id);
+    recv.proto_id = swap_b16(adu->proto_id);
+    recv.lenght = swap_b16(adu->lenght);
+    recv.unit_id = adu->unit_id;
+    recv.func_code = adu->func_code;
+    recv.reg_addr = swap_b16(adu->reg_addr);
+    recv.reg_num = swap_b16(adu->reg_num);
+
+    if (mbd->stat != MODBUS_OK)
+    {
+        mbd->err = modbus_set_exception(mbd->stat);
+        if (mbd->err != NO_RESPONSE)
+            len = modbus_tcp_except_write(mbd, &recv);
+        else
+            return 0;
+    }
+    else
+    {
+        len = modbus_tcp_write(mbd, &recv);
     }
 
     return len;
