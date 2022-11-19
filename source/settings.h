@@ -1,11 +1,25 @@
 #ifndef _SETTINGS_H_
 #define _SETTINGS_H_
 
-#define MAC_ADDRSTRLEN      18
+#include <stdint.h>
+#include "fsl_common.h"
+
+#define IP_ADDRSTRLEN       16
+#define MAC_ADDRSTRLEN      20
 #define MIN_BUF_SIZE        8
 
-const char *parity_array[3] = {"none", "odd", "even"};
-const char *mode_array[4] = {"tcprtu", "rtutcp", "rawtcp", "rtu"};
+#define FLASH_AREA_SETTINGS_ADDR  0x00300000
+
+#define DEVICE_NAME         "IMPULS-3"
+#define HARDWARE_VER        "2.4"
+#define SOFTWARE_VER        "1.9"
+
+#define DEFAULT_IP_ADDR     "192.168.60.1"
+#define DEFAULT_NETMASK     "255.255.255.0"
+#define DEFAULT_GATEWAY     "192.168.60.254"
+
+#define RS1                 0
+#define RS2                 1
 
 typedef enum parity_enum {
     PARITY_NONE,
@@ -25,27 +39,27 @@ typedef struct info_struct {
     char sw_ver[MIN_BUF_SIZE];
     char hw_ver[MIN_BUF_SIZE];
     char sn[MIN_BUF_SIZE];
-} info_t;
+} info_t;//size = 40 bytes
 
 typedef struct network_struct {
-    char ip_addr[INET_ADDRSTRLEN];
-    char ip_mask[INET_ADDRSTRLEN];
-    char ip_gtw[INET_ADDRSTRLEN];
+    char ip_addr[IP_ADDRSTRLEN];
+    char ip_mask[IP_ADDRSTRLEN];
+    char ip_gtw[IP_ADDRSTRLEN];
     char mac[MAC_ADDRSTRLEN];
-} network_t;
+} network_t;//size = 68 bytes
 
 typedef struct serial_struct {
     uint32_t baudrate;
-    uint8_t databits;
-    uint8_t stopbits;
+    uint16_t databits;
+    uint16_t stopbits;
     parity_e parity;
-} serial_t;
+} serial_t;//size = 12 bytes
 
 typedef struct gateway_struct {
     mode_e mode;
     uint16_t port;
-    uint8_t timeout;
-} gateway_t;
+    uint16_t timeout;
+} gateway_t;//size = 8 bytes
 
 typedef struct settings_struct {
     info_t info;
@@ -53,5 +67,8 @@ typedef struct settings_struct {
     serial_t serial[2];
     gateway_t gateway[2];
 } settings_t;
+
+int settings_init(settings_t *settings);
+int settings_save(settings_t *settings);
 
 #endif /* _SETTINGS_H_ */
