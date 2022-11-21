@@ -79,6 +79,10 @@ instance:
       - 1: []
       - 2: []
       - 3: []
+      - 4: []
+      - 5: []
+      - 6: []
+      - 7: []
     - edma_channels: []
     - errInterruptConfig:
       - enableErrInterrupt: 'false'
@@ -117,7 +121,8 @@ instance:
 - peripheral: 'NVIC'
 - config_sets:
   - nvic:
-    - interrupt_table: []
+    - interrupt_table:
+      - 0: []
     - interrupts: []
  * BE CAREFUL MODIFYING THIS COMMENT - IT IS YAML SETTINGS FOR TOOLS **********/
 /* clang-format on */
@@ -339,6 +344,310 @@ static void LPUART2_init(void) {
 }
 
 /***********************************************************************************************************************
+ * LPUART1 initialization code
+ **********************************************************************************************************************/
+/* clang-format off */
+/* TEXT BELOW IS USED AS SETTING FOR TOOLS *************************************
+instance:
+- name: 'LPUART1'
+- type: 'lpuart'
+- mode: 'edma'
+- custom_name_enabled: 'false'
+- type_id: 'lpuart_bf01db7d964092f3cf860852cba17f7e'
+- functional_group: 'BOARD_InitPeripherals'
+- peripheral: 'LPUART1'
+- config_sets:
+  - lpuartConfig_t:
+    - lpuartConfig:
+      - clockSource: 'LpuartClock'
+      - lpuartSrcClkFreq: 'BOARD_BootClockRUN'
+      - baudRate_Bps: '115200'
+      - parityMode: 'kLPUART_ParityDisabled'
+      - dataBitsCount: 'kLPUART_EightDataBits'
+      - isMsb: 'false'
+      - stopBitCount: 'kLPUART_OneStopBit'
+      - enableMatchAddress1: 'false'
+      - matchAddress1: '0'
+      - enableMatchAddress2: 'false'
+      - matchAddress2: '0'
+      - txFifoWatermark: '3'
+      - rxFifoWatermark: '1'
+      - enableRxRTS: 'false'
+      - enableTxCTS: 'false'
+      - txCtsSource: 'kLPUART_CtsSourcePin'
+      - txCtsConfig: 'kLPUART_CtsSampleAtStart'
+      - rxIdleType: 'kLPUART_IdleTypeStopBit'
+      - rxIdleConfig: 'kLPUART_IdleCharacter4'
+      - enableTx: 'true'
+      - enableRx: 'true'
+  - edmaCfg:
+    - edma_channels:
+      - enable_rx_edma_channel: 'true'
+      - edma_rx_channel:
+        - uid: '1669016137040'
+        - eDMAn: '4'
+        - eDMA_source: 'kDmaRequestMuxLPUART1Rx'
+        - enableTriggerPIT: 'false'
+        - init_channel_priority: 'false'
+        - edma_channel_Preemption:
+          - enableChannelPreemption: 'false'
+          - enablePreemptAbility: 'false'
+          - channelPriority: '0'
+        - enable_custom_name: 'false'
+      - enable_tx_edma_channel: 'true'
+      - edma_tx_channel:
+        - uid: '1669016137040'
+        - eDMAn: '5'
+        - eDMA_source: 'kDmaRequestMuxLPUART1Tx'
+        - enableTriggerPIT: 'false'
+        - init_channel_priority: 'false'
+        - edma_channel_Preemption:
+          - enableChannelPreemption: 'false'
+          - enablePreemptAbility: 'false'
+          - channelPriority: '0'
+        - enable_custom_name: 'false'
+    - lpuart_edma_handle:
+      - enable_custom_name: 'false'
+      - init_callback: 'true'
+      - callback_fcn: 'LPUART1_UserCallback'
+      - user_data: ''
+ * BE CAREFUL MODIFYING THIS COMMENT - IT IS YAML SETTINGS FOR TOOLS **********/
+/* clang-format on */
+const lpuart_config_t LPUART1_config = {
+  .baudRate_Bps = 115200UL,
+  .parityMode = kLPUART_ParityDisabled,
+  .dataBitsCount = kLPUART_EightDataBits,
+  .isMsb = false,
+  .stopBitCount = kLPUART_OneStopBit,
+  .txFifoWatermark = 3U,
+  .rxFifoWatermark = 0U,
+  .enableRxRTS = false,
+  .enableTxCTS = false,
+  .txCtsSource = kLPUART_CtsSourcePin,
+  .txCtsConfig = kLPUART_CtsSampleAtStart,
+  .rxIdleType = kLPUART_IdleTypeStopBit,
+  .rxIdleConfig = kLPUART_IdleCharacter4,
+  .enableTx = true,
+  .enableRx = true
+};
+edma_handle_t LPUART1_RX_Handle;
+edma_handle_t LPUART1_TX_Handle;
+lpuart_edma_handle_t LPUART1_LPUART_eDMA_Handle;
+
+static void LPUART1_init(void) {
+  LPUART_Init(LPUART1_PERIPHERAL, &LPUART1_config, LPUART1_CLOCK_SOURCE);
+  /* Set the source kDmaRequestMuxLPUART1Rx request in the DMAMUX */
+  DMAMUX_SetSource(LPUART1_RX_DMAMUX_BASEADDR, LPUART1_RX_DMA_CHANNEL, LPUART1_RX_DMA_REQUEST);
+  /* Enable the channel 4 in the DMAMUX */
+  DMAMUX_EnableChannel(LPUART1_RX_DMAMUX_BASEADDR, LPUART1_RX_DMA_CHANNEL);
+  /* Set the source kDmaRequestMuxLPUART1Tx request in the DMAMUX */
+  DMAMUX_SetSource(LPUART1_TX_DMAMUX_BASEADDR, LPUART1_TX_DMA_CHANNEL, LPUART1_TX_DMA_REQUEST);
+  /* Enable the channel 5 in the DMAMUX */
+  DMAMUX_EnableChannel(LPUART1_TX_DMAMUX_BASEADDR, LPUART1_TX_DMA_CHANNEL);
+  /* Create the eDMA LPUART1_RX_Handle handle */
+  EDMA_CreateHandle(&LPUART1_RX_Handle, LPUART1_RX_DMA_BASEADDR, LPUART1_RX_DMA_CHANNEL);
+  /* Create the eDMA LPUART1_TX_Handle handle */
+  EDMA_CreateHandle(&LPUART1_TX_Handle, LPUART1_TX_DMA_BASEADDR, LPUART1_TX_DMA_CHANNEL);
+  /* Create the LPUART eDMA handle */
+  LPUART_TransferCreateHandleEDMA(LPUART1_PERIPHERAL, &LPUART1_LPUART_eDMA_Handle, LPUART1_UserCallback, NULL, &LPUART1_TX_Handle, &LPUART1_RX_Handle);
+}
+
+/***********************************************************************************************************************
+ * LPI2C1 initialization code
+ **********************************************************************************************************************/
+/* clang-format off */
+/* TEXT BELOW IS USED AS SETTING FOR TOOLS *************************************
+instance:
+- name: 'LPI2C1'
+- type: 'lpi2c'
+- mode: 'master'
+- custom_name_enabled: 'false'
+- type_id: 'lpi2c_6b71962515c3208facfccd030afebc98'
+- functional_group: 'BOARD_InitPeripherals'
+- peripheral: 'LPI2C1'
+- config_sets:
+  - main:
+    - clockSource: 'Lpi2cClock'
+    - clockSourceFreq: 'BOARD_BootClockRUN'
+  - interrupt_vector: []
+  - master:
+    - mode: 'edma'
+    - config:
+      - enableMaster: 'true'
+      - enableDoze: 'true'
+      - debugEnable: 'false'
+      - ignoreAck: 'false'
+      - pinConfig: 'kLPI2C_2PinOpenDrain'
+      - baudRate_Hz: '100000'
+      - busIdleTimeout_ns: '0'
+      - pinLowTimeout_ns: '0'
+      - sdaGlitchFilterWidth_ns: '0'
+      - sclGlitchFilterWidth_ns: '0'
+      - hostRequest:
+        - enable: 'false'
+        - source: 'kLPI2C_HostRequestExternalPin'
+        - polarity: 'kLPI2C_HostRequestPinActiveHigh'
+    - edma:
+      - channels:
+        - enableReceive: 'true'
+        - receive:
+          - uid: '1669016553740'
+          - eDMAn: '6'
+          - eDMA_source: 'kDmaRequestMuxLPI2C1'
+          - enableTriggerPIT: 'false'
+          - init_channel_priority: 'false'
+          - edma_channel_Preemption:
+            - enableChannelPreemption: 'false'
+            - enablePreemptAbility: 'false'
+            - channelPriority: '0'
+          - enable_custom_name: 'false'
+        - enableTransmit: 'true'
+        - transmit:
+          - uid: '1669016553740'
+          - eDMAn: '7'
+          - enableTriggerPIT: 'false'
+          - init_channel_priority: 'false'
+          - edma_channel_Preemption:
+            - enableChannelPreemption: 'false'
+            - enablePreemptAbility: 'false'
+            - channelPriority: '0'
+          - enable_custom_name: 'false'
+      - transfer:
+        - enable_custom_handle: 'false'
+        - callback:
+          - name: 'LPI2C1_MasterUserCallback'
+          - userData: ''
+ * BE CAREFUL MODIFYING THIS COMMENT - IT IS YAML SETTINGS FOR TOOLS **********/
+/* clang-format on */
+const lpi2c_master_config_t LPI2C1_masterConfig = {
+  .enableMaster = true,
+  .enableDoze = true,
+  .debugEnable = false,
+  .ignoreAck = false,
+  .pinConfig = kLPI2C_2PinOpenDrain,
+  .baudRate_Hz = 100000UL,
+  .busIdleTimeout_ns = 0UL,
+  .pinLowTimeout_ns = 0UL,
+  .sdaGlitchFilterWidth_ns = 0U,
+  .sclGlitchFilterWidth_ns = 0U,
+  .hostRequest = {
+    .enable = false,
+    .source = kLPI2C_HostRequestExternalPin,
+    .polarity = kLPI2C_HostRequestPinActiveHigh
+  }
+};
+edma_handle_t LPI2C1_Handle;
+edma_handle_t LPI2C1_TX_Handle;
+lpi2c_master_edma_handle_t LPI2C1_masterHandle;
+
+static void LPI2C1_init(void) {
+  LPI2C_MasterInit(LPI2C1_PERIPHERAL, &LPI2C1_masterConfig, LPI2C1_CLOCK_FREQ);
+  /* Set the source kDmaRequestMuxLPI2C1 request in the DMAMUX */
+  DMAMUX_SetSource(LPI2C1_DMAMUX_BASEADDR, LPI2C1_DMA_CHANNEL, LPI2C1_DMA_REQUEST);
+  /* Enable the channel 6 in the DMAMUX */
+  DMAMUX_EnableChannel(LPI2C1_DMAMUX_BASEADDR, LPI2C1_DMA_CHANNEL);
+  /* Create the eDMA LPI2C1_Handle handle */
+  EDMA_CreateHandle(&LPI2C1_Handle, LPI2C1_DMA_BASEADDR, LPI2C1_DMA_CHANNEL);
+  /* Create the eDMA LPI2C1_TX_Handle handle */
+  EDMA_CreateHandle(&LPI2C1_TX_Handle, LPI2C1_TX_DMA_BASEADDR, LPI2C1_TX_DMA_CHANNEL);
+  LPI2C_MasterCreateEDMAHandle(LPI2C1_PERIPHERAL, &LPI2C1_masterHandle, &LPI2C1_Handle, &LPI2C1_TX_Handle, LPI2C1_MasterUserCallback, NULL);
+}
+
+/***********************************************************************************************************************
+ * ADC2 initialization code
+ **********************************************************************************************************************/
+/* clang-format off */
+/* TEXT BELOW IS USED AS SETTING FOR TOOLS *************************************
+instance:
+- name: 'ADC2'
+- type: 'adc_12b1msps_sar'
+- mode: 'ADC_GENERAL'
+- custom_name_enabled: 'false'
+- type_id: 'adc_12b1msps_sar_6a490e886349a7b2b07bed10ce7b299b'
+- functional_group: 'BOARD_InitPeripherals'
+- peripheral: 'ADC2'
+- config_sets:
+  - fsl_adc:
+    - clockConfig:
+      - clockSource: 'kADC_ClockSourceAD'
+      - clockSourceFreq: 'custom:10 MHz'
+      - clockDriver: 'kADC_ClockDriver2'
+      - samplePeriodMode: 'kADC_SamplePeriodShort2Clocks'
+      - enableAsynchronousClockOutput: 'true'
+    - conversionConfig:
+      - resolution: 'kADC_Resolution12Bit'
+      - hardwareAverageMode: 'kADC_HardwareAverageCount8'
+      - enableHardwareTrigger: 'software'
+      - enableHighSpeed: 'false'
+      - enableLowPower: 'false'
+      - enableContinuousConversion: 'false'
+      - enableOverWrite: 'false'
+      - enableDma: 'false'
+    - resultingTime: []
+    - resultCorrection:
+      - doAutoCalibration: 'true'
+      - offset: '0'
+    - hardwareCompareConfiguration:
+      - hardwareCompareMode: 'disabled'
+      - value1: '0'
+      - value2: '0'
+    - enableInterrupt: 'true'
+    - adc_interrupt:
+      - IRQn: 'ADC2_IRQn'
+      - enable_interrrupt: 'enabled'
+      - enable_priority: 'false'
+      - priority: '0'
+      - enable_custom_name: 'false'
+    - adc_channels_config:
+      - 0:
+        - channelNumber: 'IN.2'
+        - channelName: ''
+        - channelGroup: '0'
+        - initializeChannel: 'false'
+        - enableInterruptOnConversionCompleted: 'true'
+      - 1:
+        - channelNumber: 'IN.3'
+        - channelName: ''
+        - channelGroup: '0'
+        - initializeChannel: 'false'
+        - enableInterruptOnConversionCompleted: 'true'
+ * BE CAREFUL MODIFYING THIS COMMENT - IT IS YAML SETTINGS FOR TOOLS **********/
+/* clang-format on */
+const adc_config_t ADC2_config = {
+  .enableOverWrite = false,
+  .enableContinuousConversion = false,
+  .enableHighSpeed = false,
+  .enableLowPower = false,
+  .enableLongSample = false,
+  .enableAsynchronousClockOutput = true,
+  .referenceVoltageSource = kADC_ReferenceVoltageSourceAlt0,
+  .samplePeriodMode = kADC_SamplePeriodShort2Clocks,
+  .clockSource = kADC_ClockSourceAD,
+  .clockDriver = kADC_ClockDriver2,
+  .resolution = kADC_Resolution12Bit
+};
+const adc_channel_config_t ADC2_channels_config[2] = {
+  {
+    .channelNumber = 2U,
+    .enableInterruptOnConversionCompleted = true
+  },
+  {
+    .channelNumber = 3U,
+    .enableInterruptOnConversionCompleted = true
+  }
+};
+static void ADC2_init(void) {
+  /* Initialize ADC2 peripheral. */
+  ADC_Init(ADC2_PERIPHERAL, &ADC2_config);
+  /* Configure ADC2 peripheral to average 8 conversions in one measurement. */
+  ADC_SetHardwareAverageConfig(ADC2_PERIPHERAL, kADC_HardwareAverageCount8);
+  /* Perform ADC2 auto calibration. */
+  ADC_DoAutoCalibration(ADC2_PERIPHERAL);
+  /* Enable interrupt ADC2_IRQn request in the NVIC. */
+  EnableIRQ(ADC2_IRQN);
+}
+
+/***********************************************************************************************************************
  * Initialization functions
  **********************************************************************************************************************/
 void BOARD_InitPeripherals(void)
@@ -351,6 +660,9 @@ void BOARD_InitPeripherals(void)
   //DMA0_init();
   LPSPI1_init();
   LPUART2_init();
+  LPUART1_init();
+  LPI2C1_init();
+  ADC2_init();
 }
 
 /***********************************************************************************************************************

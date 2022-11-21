@@ -17,6 +17,9 @@
 #include "fsl_lpspi_edma.h"
 #include "fsl_lpuart.h"
 #include "fsl_lpuart_edma.h"
+#include "fsl_lpi2c.h"
+#include "fsl_lpi2c_edma.h"
+#include "fsl_adc.h"
 
 #if defined(__cplusplus)
 extern "C" {
@@ -71,6 +74,58 @@ extern "C" {
 #define LPUART2_TX_DMAMUX_BASEADDR DMAMUX
 /* Used DMA device. */
 #define LPUART2_TX_DMA_BASEADDR DMA0
+/* Definition of peripheral ID */
+#define LPUART1_PERIPHERAL LPUART1
+/* Definition of the clock source frequency */
+#define LPUART1_CLOCK_SOURCE 80000000UL
+/* LPUART1 eDMA source request. */
+#define LPUART1_RX_DMA_REQUEST kDmaRequestMuxLPUART1Rx
+/* Selected eDMA channel number. */
+#define LPUART1_RX_DMA_CHANNEL 4
+/* DMAMUX device that is used for muxing of the request. */
+#define LPUART1_RX_DMAMUX_BASEADDR DMAMUX
+/* Used DMA device. */
+#define LPUART1_RX_DMA_BASEADDR DMA0
+/* LPUART1 eDMA source request. */
+#define LPUART1_TX_DMA_REQUEST kDmaRequestMuxLPUART1Tx
+/* Selected eDMA channel number. */
+#define LPUART1_TX_DMA_CHANNEL 5
+/* DMAMUX device that is used for muxing of the request. */
+#define LPUART1_TX_DMAMUX_BASEADDR DMAMUX
+/* Used DMA device. */
+#define LPUART1_TX_DMA_BASEADDR DMA0
+/* BOARD_InitPeripherals defines for LPI2C1 */
+/* Definition of peripheral ID */
+#define LPI2C1_PERIPHERAL LPI2C1
+/* Definition of clock source */
+#define LPI2C1_CLOCK_FREQ 60000000UL
+/* Definition of slave address */
+#define LPI2C1_MASTER_SLAVE_ADDRESS 0
+/* LPI2C1 eDMA source request. */
+#define LPI2C1_DMA_REQUEST kDmaRequestMuxLPI2C1
+/* Selected eDMA channel number. */
+#define LPI2C1_DMA_CHANNEL 6
+/* DMAMUX device that is used for muxing of the request. */
+#define LPI2C1_DMAMUX_BASEADDR DMAMUX
+/* Used DMA device. */
+#define LPI2C1_DMA_BASEADDR DMA0
+/* Selected eDMA channel number. */
+#define LPI2C1_TX_DMA_CHANNEL 7
+/* Used DMA device. */
+#define LPI2C1_TX_DMA_BASEADDR DMA0
+/* BOARD_InitPeripherals defines for ADC2 */
+/* Definition of peripheral ID */
+#define ADC2_PERIPHERAL ADC2
+/* Definition of special channel interconnected with ADC_ETC which takes real channel to be measured from ADC_ETC. */
+#define ADC2_CHANNEL_DRIVEN_BY_ADC_ETC 16U
+/* ADC2 interrupt vector ID (number). */
+#define ADC2_IRQN ADC2_IRQn
+/* ADC2 interrupt handler identifier. */
+#define ADC2_IRQHANDLER ADC2_IRQHandler
+/* Channel 0 (IN.2) conversion control group. */
+#define ADC2_CH0_CONTROL_GROUP 0U
+/* Channel 1 (IN.3) conversion control group. */
+#define ADC2_CH1_CONTROL_GROUP 0U
 
 /***********************************************************************************************************************
  * Global variables
@@ -84,6 +139,16 @@ extern const lpuart_config_t LPUART2_config;
 extern edma_handle_t LPUART2_RX_Handle;
 extern edma_handle_t LPUART2_TX_Handle;
 extern lpuart_edma_handle_t LPUART2_LPUART_eDMA_Handle;
+extern const lpuart_config_t LPUART1_config;
+extern edma_handle_t LPUART1_RX_Handle;
+extern edma_handle_t LPUART1_TX_Handle;
+extern lpuart_edma_handle_t LPUART1_LPUART_eDMA_Handle;
+extern const lpi2c_master_config_t LPI2C1_masterConfig;
+extern edma_handle_t LPI2C1_Handle;
+extern edma_handle_t LPI2C1_TX_Handle;
+extern lpi2c_master_edma_handle_t LPI2C1_masterHandle;
+extern const adc_config_t ADC2_config;
+extern const adc_channel_config_t ADC2_channels_config[2];
 
 /***********************************************************************************************************************
  * Callback functions
@@ -92,6 +157,10 @@ extern lpuart_edma_handle_t LPUART2_LPUART_eDMA_Handle;
 extern void LPSPI1_MasterUserCallback(LPSPI_Type *base, lpspi_master_edma_handle_t *handle, status_t status, void *userData);
 /* LPUART eDMA callback function for the LPUART2 component (init. function BOARD_InitPeripherals)*/
 extern void LPUART2_UserCallback(LPUART_Type *,lpuart_edma_handle_t *,status_t ,void *);
+/* LPUART eDMA callback function for the LPUART1 component (init. function BOARD_InitPeripherals)*/
+extern void LPUART1_UserCallback(LPUART_Type *,lpuart_edma_handle_t *,status_t ,void *);
+/* Master transfer callback function for component LPI2C1*/
+extern void LPI2C1_MasterUserCallback(LPI2C_Type *base, lpi2c_master_edma_handle_t *handle, status_t completionStatus, void *userData);
 
 /***********************************************************************************************************************
  * Initialization functions
