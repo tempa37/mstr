@@ -18,9 +18,6 @@
 #define DEFAULT_NETMASK     "255.255.255.0"
 #define DEFAULT_GATEWAY     "192.168.60.254"
 
-#define RS1                 0
-#define RS2                 1
-
 typedef enum parity_enum {
     PARITY_NONE,
     PARITY_ODD,

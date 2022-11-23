@@ -13,130 +13,170 @@
 #include "serial.h"
 #include "modbus.h"
 
-#define LPUART_TRANSFER_SIZE    512
+AT_NONCACHEABLE_SECTION_INIT(edma_buff_t edma_buff[2]);
+SemaphoreHandle_t lpuart_event[2];
+xfer_t xfer[2];
 
-lpuart_transfer_t send_xfer;
-lpuart_transfer_t recv_xfer;
-
-AT_NONCACHEABLE_SECTION_INIT(uint8_t tx_edma_buff[LPUART_TRANSFER_SIZE]) = {0};
-AT_NONCACHEABLE_SECTION_INIT(uint8_t rx_edma_buff[LPUART_TRANSFER_SIZE]) = {0};
-
-SemaphoreHandle_t lpuart_event = NULL;
-uint32_t rx_bytes;
-
-static inline void serial_edma_read(void)
+static inline void serial_edma_read(LPUART_Type *base, lpuart_edma_handle_t *handle, uint32_t port)
 {
-    RS485(INPUT);
-    LPUART_TransferAbortReceiveEDMA(LPUART2, &LPUART2_LPUART_eDMA_Handle);
-    LPUART_ReceiveEDMA(LPUART2, &LPUART2_LPUART_eDMA_Handle, &recv_xfer);
+    RS485(port, INPUT);
+    LPUART_TransferAbortReceiveEDMA(base, handle);
+    LPUART_ReceiveEDMA(base, handle, &xfer[port].rx);
 }
 
-void LPUART2_IRQHandler(void)
+static inline void lpuart_irq_handler(LPUART_Type *base, lpuart_edma_handle_t *handle, uint32_t port)
 {
     uint32_t rx_count;
-    volatile uint32_t status = LPUART_GetStatusFlags(LPUART2);
+    volatile uint32_t status = LPUART_GetStatusFlags(base);
 
     if (kLPUART_IdleLineFlag & status)
     {
-        LPUART_ClearStatusFlags(LPUART2, kLPUART_IdleLineFlag);
+        LPUART_ClearStatusFlags(base, kLPUART_IdleLineFlag);
 
         if (kStatus_NoTransferInProgress ==
-                LPUART_TransferGetReceiveCountEDMA(LPUART2, &LPUART2_LPUART_eDMA_Handle, &rx_count))
+                LPUART_TransferGetReceiveCountEDMA(base, handle, &rx_count))
         {
             rx_count = 0;
         }
         if (rx_count > 0)
         {
-            rx_bytes = rx_count;
             BaseType_t reschedule = pdFALSE;
-            (void)xSemaphoreGiveFromISR(lpuart_event, &reschedule);
+            (void)xSemaphoreGiveFromISR(lpuart_event[port], &reschedule);
             portYIELD_FROM_ISR(reschedule);
         }
 
-        serial_edma_read();
+        serial_edma_read(base, handle, port);
     }
     else if (kLPUART_RxOverrunFlag & status)
     {
-        LPUART_ClearStatusFlags(LPUART2, kLPUART_RxOverrunFlag);
+        LPUART_ClearStatusFlags(base, kLPUART_RxOverrunFlag);
     }
     else if (kLPUART_NoiseErrorFlag & status)
     {
-        LPUART_ClearStatusFlags(LPUART2, kLPUART_NoiseErrorFlag);
+        LPUART_ClearStatusFlags(base, kLPUART_NoiseErrorFlag);
     }
     else if (kLPUART_FramingErrorFlag & status)
     {
-        LPUART_ClearStatusFlags(LPUART2, kLPUART_FramingErrorFlag);
+        LPUART_ClearStatusFlags(base, kLPUART_FramingErrorFlag);
     }
     else if (kLPUART_ParityErrorFlag & status)
     {
-        LPUART_ClearStatusFlags(LPUART2, kLPUART_ParityErrorFlag);
+        LPUART_ClearStatusFlags(base, kLPUART_ParityErrorFlag);
     }
 
-    LPUART_TransferEdmaHandleIRQ(LPUART2, &LPUART2_LPUART_eDMA_Handle);
+    LPUART_TransferEdmaHandleIRQ(base, handle);
+}
+
+void LPUART1_IRQHandler(void)
+{
+    lpuart_irq_handler(LPUART1, &LPUART1_LPUART_eDMA_Handle, RS1);
     SDK_ISR_EXIT_BARRIER;
+}
+
+void LPUART2_IRQHandler(void)
+{
+    lpuart_irq_handler(LPUART2, &LPUART2_LPUART_eDMA_Handle, RS2);
+    SDK_ISR_EXIT_BARRIER;
+}
+
+static inline void lpuart_user_callback(LPUART_Type *base, lpuart_edma_handle_t *handle, status_t status, uint32_t port)
+{
+    if (kStatus_LPUART_TxIdle == status)
+    {
+        serial_edma_read(base, handle, port);
+    }
+
+    if (kStatus_LPUART_RxIdle == status)
+    {
+        serial_edma_read(base, handle, port);
+    }
+}
+
+void LPUART1_UserCallback(LPUART_Type *base, lpuart_edma_handle_t *handle, status_t status, void *userData)
+{
+    userData = userData;
+    lpuart_user_callback(base, handle, status, RS1);
 }
 
 void LPUART2_UserCallback(LPUART_Type *base, lpuart_edma_handle_t *handle, status_t status, void *userData)
 {
     userData = userData;
-
-    if (kStatus_LPUART_TxIdle == status)
-    {
-        serial_edma_read();
-    }
-
-    if (kStatus_LPUART_RxIdle == status)
-    {
-        serial_edma_read();
-    }
+    lpuart_user_callback(base, handle, status, RS2);
 }
 
-void serial_init(void)
+void serial_init(uint32_t port)
 {
-    LPUART_EnableInterrupts(LPUART2, kLPUART_IdleLineInterruptEnable |
-                                    kLPUART_RxOverrunInterruptEnable |
-                                    kLPUART_NoiseErrorInterruptEnable |
-                                    kLPUART_FramingErrorInterruptEnable |
-                                    kLPUART_ParityErrorInterruptEnable);
-    EnableIRQ(LPUART2_IRQn);
+    LPUART_Type *base;
+    IRQn_Type interrupt;
 
-    send_xfer.data = tx_edma_buff;
-    send_xfer.dataSize = LPUART_TRANSFER_SIZE;
+    switch (port) {
+    case RS1:
+        base = LPUART1;
+        interrupt = LPUART1_IRQn;
+        break;
+    case RS2:
+        base = LPUART2;
+        interrupt = LPUART2_IRQn;
+        break;
+    }
 
-    recv_xfer.data = rx_edma_buff;
-    recv_xfer.dataSize = LPUART_TRANSFER_SIZE;
+    LPUART_EnableInterrupts(base, kLPUART_IdleLineInterruptEnable |
+                                  kLPUART_RxOverrunInterruptEnable |
+                                  kLPUART_NoiseErrorInterruptEnable |
+                                  kLPUART_FramingErrorInterruptEnable |
+                                  kLPUART_ParityErrorInterruptEnable);
+    EnableIRQ(interrupt);
 
-    lpuart_event = xSemaphoreCreateBinary();
+    xfer[port].tx.data = edma_buff[port].tx;
+    xfer[port].tx.dataSize = LPUART_TRANSFER_SIZE;
+
+    xfer[port].rx.data = edma_buff[port].rx;
+    xfer[port].rx.dataSize = LPUART_TRANSFER_SIZE;
+
+    lpuart_event[port] = xSemaphoreCreateBinary();
 }
 
-void serial_routine(void)
+void serial_routine(uint32_t port)
 {
     modbus_data_t mb_data;
     uint32_t len;
+    LPUART_Type *base;
+    lpuart_edma_handle_t *handle;
 
-    static uint16_t data[5] = {0, 1, 2, 3, 4};
+    uint16_t data[5] = {0, 1, 2, 3, 4};
 
-    mb_data.rx = rx_edma_buff;
-    mb_data.tx = tx_edma_buff;
+    mb_data.rx = edma_buff[port].rx;
+    mb_data.tx = edma_buff[port].tx;
     mb_data.data = data;
 
-    RS485(INPUT);
-    LPUART_ReceiveEDMA(LPUART2, &LPUART2_LPUART_eDMA_Handle, &recv_xfer);
+    switch (port) {
+    case RS1:
+        base = LPUART1;
+        handle = &LPUART1_LPUART_eDMA_Handle;
+        break;
+    case RS2:
+        base = LPUART2;
+        handle = &LPUART2_LPUART_eDMA_Handle;
+        break;
+    }
+
+    RS485(port, INPUT);
+    LPUART_ReceiveEDMA(base, handle, &xfer[port].rx);
 
     while (1)
     {
-        if (xSemaphoreTake(lpuart_event, portMAX_DELAY) == pdTRUE)
+        if (xSemaphoreTake(lpuart_event[port], portMAX_DELAY) == pdTRUE)
         {
             modbus_rtu_read(&mb_data);
             len = modbus_rtu_response(&mb_data);
 
             if (len)
             {
-                send_xfer.data = tx_edma_buff;
-                send_xfer.dataSize = len;
+                xfer[port].tx.data = edma_buff[port].tx;
+                xfer[port].tx.dataSize = len;
 
-                RS485(OUTPUT);
-                LPUART_SendEDMA(LPUART2, &LPUART2_LPUART_eDMA_Handle, &send_xfer);
+                RS485(port, OUTPUT);
+                LPUART_SendEDMA(base, handle, &xfer[port].tx);
             }
             data[0]++;
             data[1]++;

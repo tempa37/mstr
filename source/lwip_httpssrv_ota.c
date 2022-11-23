@@ -1272,13 +1272,13 @@ static void oled_display_thread(void *arg)
  */
 static void serial_thread(void *arg)
 {
-    LWIP_UNUSED_ARG(arg);
+    uint32_t port = (uint32_t)arg;
 
-    serial_init();
+    serial_init(port);
 
     while (1)
     {
-        serial_routine();
+        serial_routine(port);
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
 
@@ -1318,13 +1318,21 @@ int main(void)
     BOARD_InitModuleClock();
     BOARD_InitBootPeripherals();
 
-    NVIC_SetPriority(LPSPI1_IRQn, 8);
-    NVIC_SetPriority(DMA0_DMA16_IRQn, 8);
-    NVIC_SetPriority(DMA1_DMA17_IRQn, 8);
+    NVIC_SetPriority(LPSPI1_IRQn, 9);
+    NVIC_SetPriority(DMA0_DMA16_IRQn, 9);
+    NVIC_SetPriority(DMA1_DMA17_IRQn, 9);
 
     NVIC_SetPriority(LPUART2_IRQn, 7);
     NVIC_SetPriority(DMA2_DMA18_IRQn, 7);
     NVIC_SetPriority(DMA3_DMA19_IRQn, 7);
+
+    NVIC_SetPriority(LPUART1_IRQn, 7);
+    NVIC_SetPriority(DMA4_DMA20_IRQn, 7);
+    NVIC_SetPriority(DMA5_DMA21_IRQn, 7);
+
+    NVIC_SetPriority(LPI2C1_IRQn, 8);
+    NVIC_SetPriority(DMA6_DMA22_IRQn, 8);
+    NVIC_SetPriority(DMA7_DMA23_IRQn, 8);
 
     IOMUXC_EnableMode(IOMUXC_GPR, kIOMUXC_GPR_ENET1TxClkOutputDir, true);
 
@@ -1360,8 +1368,11 @@ int main(void)
     if (sys_thread_new("oled_display", oled_display_thread, NULL, OLED_DISPLAY_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
         LWIP_ASSERT("main(): Task creation failed.", 0);
 
-    if (sys_thread_new("serial", serial_thread, NULL, SERIAL_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
+    if (sys_thread_new("serial_rs1", serial_thread, (void *)RS1, SERIAL_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
         LWIP_ASSERT("main(): Task creation failed.", 0);
+
+    if (sys_thread_new("serial_rs2", serial_thread, (void *)RS2, SERIAL_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
+            LWIP_ASSERT("main(): Task creation failed.", 0);
 
     if (sys_thread_new("tcp_server", tcp_server_thread, NULL, TCP_SERVER_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
         LWIP_ASSERT("main(): Task creation failed.", 0);

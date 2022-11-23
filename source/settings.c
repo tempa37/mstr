@@ -9,6 +9,7 @@
 #include "fsl_debug_console.h"
 #include "mflash_drv.h"
 #include "settings.h"
+#include "serial.h"
 
 settings_t settings;
 
