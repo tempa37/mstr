@@ -167,8 +167,6 @@ static void settings_set_default(settings_t *settings)
 {
     memset(settings, 0, sizeof(settings_t));
 
-    strcpy(settings->info.name, DEVICE_NAME);
-    strcpy(settings->info.sw_ver, SOFTWARE_VER);
     strcpy(settings->info.hw_ver, HARDWARE_VER);
     strcpy(settings->info.sn, "0001");
 

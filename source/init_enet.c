@@ -72,9 +72,9 @@ int initNetwork(void)
     (void)SILICONID_ConvertToMacAddr(&enet_config.macAddress);
 #endif
 
-    ip4addr_aton(IP_ADDR, &netif_ipaddr);
-    ip4addr_aton(IP_MASK, &netif_netmask);
-    ip4addr_aton(GW_ADDR, &netif_gw);
+    ip4addr_aton(settings.network.ip_addr, &netif_ipaddr);
+    ip4addr_aton(settings.network.ip_mask, &netif_netmask);
+    ip4addr_aton(settings.network.ip_gtw, &netif_gw);
 
     tcpip_init(NULL, NULL);
 

@@ -32,11 +32,9 @@ typedef enum mode_enum {
 } mode_e;
 
 typedef struct info_struct {
-    char name[MIN_BUF_SIZE * 2];
-    char sw_ver[MIN_BUF_SIZE];
     char hw_ver[MIN_BUF_SIZE];
     char sn[MIN_BUF_SIZE];
-} info_t;//size = 40 bytes
+} info_t;//size = 16 bytes
 
 typedef struct network_struct {
     char ip_addr[IP_ADDRSTRLEN];
@@ -64,6 +62,8 @@ typedef struct settings_struct {
     serial_t serial[2];
     gateway_t gateway[2];
 } settings_t;
+
+extern settings_t settings;
 
 int settings_init(settings_t *settings);
 int settings_save(settings_t *settings);

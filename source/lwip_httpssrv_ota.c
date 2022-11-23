@@ -117,7 +117,6 @@ const HTTPSRV_SSI_LINK_STRUCT ssi_lnk_tbl[] = {
     {0, 0} // DO NOT REMOVE - last item - end of table
 };
 
-extern settings_t settings;
 volatile uint64_t global_tick_counter;
 
 /*******************************************************************************
@@ -191,9 +190,9 @@ static int ssi_main_status(HTTPSRV_SSI_PARAM_STRUCT *param)
     sprintf(buf, "\"name\":\"%s\",\"ip\":\"%s\",\"mask\":\"%s\","
             "\"gtw\":\"%s\",\"mac\":\"%s\",\"sw\":\"%s\","
             "\"hw\":\"%s\",\"sn\":\"%s\",\"uptime\":%llu",
-            settings.info.name, settings.network.ip_addr,
+            DEVICE_NAME, settings.network.ip_addr,
             settings.network.ip_mask, settings.network.ip_gtw,
-            settings.network.mac, settings.info.sw_ver,
+            settings.network.mac, SOFTWARE_VER,
             settings.info.hw_ver, settings.info.sn,
             uptime);
 

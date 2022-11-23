@@ -135,11 +135,11 @@ extern const lpspi_master_config_t LPSPI1_config;
 extern edma_handle_t LPSPI1_RX_Handle;
 extern edma_handle_t LPSPI1_TX_Handle;
 extern lpspi_master_edma_handle_t LPSPI1_handle;
-extern const lpuart_config_t LPUART2_config;
+extern lpuart_config_t LPUART2_config;
 extern edma_handle_t LPUART2_RX_Handle;
 extern edma_handle_t LPUART2_TX_Handle;
 extern lpuart_edma_handle_t LPUART2_LPUART_eDMA_Handle;
-extern const lpuart_config_t LPUART1_config;
+extern lpuart_config_t LPUART1_config;
 extern edma_handle_t LPUART1_RX_Handle;
 extern edma_handle_t LPUART1_TX_Handle;
 extern lpuart_edma_handle_t LPUART1_LPUART_eDMA_Handle;
@@ -167,6 +167,8 @@ extern void LPI2C1_MasterUserCallback(LPI2C_Type *base, lpi2c_master_edma_handle
  **********************************************************************************************************************/
 
 void BOARD_InitPeripherals(void);
+void LPUART1_init(void);
+void LPUART2_init(void);
 
 /***********************************************************************************************************************
  * BOARD_InitBootPeripherals function

@@ -12,6 +12,7 @@
 #include "semphr.h"
 #include "serial.h"
 #include "modbus.h"
+#include "settings.h"
 
 AT_NONCACHEABLE_SECTION_INIT(edma_buff_t edma_buff[2]);
 SemaphoreHandle_t lpuart_event[2];
@@ -104,6 +105,34 @@ void LPUART2_UserCallback(LPUART_Type *base, lpuart_edma_handle_t *handle, statu
     lpuart_user_callback(base, handle, status, RS2);
 }
 
+static void serial_set_config(uint32_t port)
+{
+    lpuart_config_t *conf = NULL;
+
+    if (port == RS1)
+        conf = &LPUART1_config;
+    else if (port == RS2)
+        conf = &LPUART2_config;
+
+    conf->baudRate_Bps = settings.serial[port].baudrate;
+
+    if (settings.serial[port].databits == 7)
+        conf->dataBitsCount = kLPUART_SevenDataBits;
+
+    if (settings.serial[port].stopbits == 2)
+        conf->stopBitCount = kLPUART_TwoStopBit;
+
+    if (settings.serial[port].parity == PARITY_ODD)
+        conf->parityMode = kLPUART_ParityOdd;
+    else if (settings.serial[port].parity == PARITY_EVEN)
+        conf->parityMode = kLPUART_ParityEven;
+
+    if (port == RS1)
+        LPUART1_init();
+    else if (port == RS2)
+        LPUART2_init();
+}
+
 void serial_init(uint32_t port)
 {
     LPUART_Type *base;
@@ -119,6 +148,8 @@ void serial_init(uint32_t port)
         interrupt = LPUART2_IRQn;
         break;
     }
+
+    serial_set_config(port);
 
     LPUART_EnableInterrupts(base, kLPUART_IdleLineInterruptEnable |
                                   kLPUART_RxOverrunInterruptEnable |

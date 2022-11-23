@@ -304,7 +304,7 @@ instance:
       - user_data: ''
  * BE CAREFUL MODIFYING THIS COMMENT - IT IS YAML SETTINGS FOR TOOLS **********/
 /* clang-format on */
-const lpuart_config_t LPUART2_config = {
+lpuart_config_t LPUART2_config = {
   .baudRate_Bps = 115200UL,
   .parityMode = kLPUART_ParityDisabled,
   .dataBitsCount = kLPUART_EightDataBits,
@@ -325,7 +325,7 @@ edma_handle_t LPUART2_RX_Handle;
 edma_handle_t LPUART2_TX_Handle;
 lpuart_edma_handle_t LPUART2_LPUART_eDMA_Handle;
 
-static void LPUART2_init(void) {
+void LPUART2_init(void) {
   LPUART_Init(LPUART2_PERIPHERAL, &LPUART2_config, LPUART2_CLOCK_SOURCE);
   /* Set the source kDmaRequestMuxLPUART2Rx request in the DMAMUX */
   DMAMUX_SetSource(LPUART2_RX_DMAMUX_BASEADDR, LPUART2_RX_DMA_CHANNEL, LPUART2_RX_DMA_REQUEST);
@@ -413,7 +413,7 @@ instance:
       - user_data: ''
  * BE CAREFUL MODIFYING THIS COMMENT - IT IS YAML SETTINGS FOR TOOLS **********/
 /* clang-format on */
-const lpuart_config_t LPUART1_config = {
+lpuart_config_t LPUART1_config = {
   .baudRate_Bps = 115200UL,
   .parityMode = kLPUART_ParityDisabled,
   .dataBitsCount = kLPUART_EightDataBits,
@@ -434,7 +434,7 @@ edma_handle_t LPUART1_RX_Handle;
 edma_handle_t LPUART1_TX_Handle;
 lpuart_edma_handle_t LPUART1_LPUART_eDMA_Handle;
 
-static void LPUART1_init(void) {
+void LPUART1_init(void) {
   LPUART_Init(LPUART1_PERIPHERAL, &LPUART1_config, LPUART1_CLOCK_SOURCE);
   /* Set the source kDmaRequestMuxLPUART1Rx request in the DMAMUX */
   DMAMUX_SetSource(LPUART1_RX_DMAMUX_BASEADDR, LPUART1_RX_DMA_CHANNEL, LPUART1_RX_DMA_REQUEST);
@@ -659,8 +659,8 @@ void BOARD_InitPeripherals(void)
   /* Initialize components */
   //DMA0_init();
   LPSPI1_init();
-  LPUART2_init();
-  LPUART1_init();
+  //LPUART2_init();
+  //LPUART1_init();
   LPI2C1_init();
   ADC2_init();
 }
