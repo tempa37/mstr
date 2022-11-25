@@ -13,6 +13,7 @@
 #include "serial.h"
 #include "modbus.h"
 #include "settings.h"
+#include "tcp_server.h"
 
 AT_NONCACHEABLE_SECTION_INIT(edma_buff_t edma_buff[2]);
 SemaphoreHandle_t lpuart_event[2];
@@ -167,7 +168,7 @@ void serial_init(uint32_t port)
     lpuart_event[port] = xSemaphoreCreateBinary();
 }
 
-void serial_routine(uint32_t port)
+static void serial_mode_slave_routine(uint32_t port)
 {
     modbus_data_t mb_data;
     uint32_t len;
@@ -191,6 +192,8 @@ void serial_routine(uint32_t port)
         break;
     }
 
+    modbus_set_slave_id(port, (uint8_t)settings.gateway[port].id);
+
     RS485(port, INPUT);
     LPUART_ReceiveEDMA(base, handle, &xfer[port].rx);
 
@@ -198,7 +201,7 @@ void serial_routine(uint32_t port)
     {
         if (xSemaphoreTake(lpuart_event[port], portMAX_DELAY) == pdTRUE)
         {
-            modbus_rtu_read(&mb_data);
+            modbus_rtu_read(port, &mb_data);
             len = modbus_rtu_response(&mb_data);
 
             if (len)
@@ -215,5 +218,122 @@ void serial_routine(uint32_t port)
             data[3]++;
             data[4]++;
         }
+    }
+}
+
+static void serial_mode_gateway_routine(uint32_t port)
+{
+    uint8_t tcp_rx_buff[TCP_BUFF_SIZE];
+    uint8_t tcp_tx_buff[TCP_BUFF_SIZE];
+    struct timeval recv_tv;
+    int sock_state, client_sock;
+    int listen_sock, nbr;
+    modbus_data_t rtu_data, tcp_data;
+    uint32_t len, response;
+    LPUART_Type *base;
+    lpuart_edma_handle_t *handle;
+
+    recv_tv.tv_sec = settings.gateway[port].timeout;
+    recv_tv.tv_usec = 0;
+
+    response = pdMS_TO_TICKS(settings.gateway[port].response);
+    sock_state = SOCK_ACCEPT;
+
+    tcp_data.rx = tcp_rx_buff;
+    tcp_data.tx = tcp_tx_buff;
+
+    rtu_data.rx = edma_buff[port].rx;
+    rtu_data.tx = edma_buff[port].tx;
+
+    switch (port) {
+    case RS1:
+        base = LPUART1;
+        handle = &LPUART1_LPUART_eDMA_Handle;
+        break;
+    case RS2:
+        base = LPUART2;
+        handle = &LPUART2_LPUART_eDMA_Handle;
+        break;
+    }
+
+    listen_sock = tcp_server_init(settings.gateway[port].port);
+
+    while (1)
+    {
+        switch (sock_state) {
+        case SOCK_ACCEPT:
+            client_sock = tcp_server_accept_client(listen_sock, recv_tv);
+            if (client_sock < 0)
+                continue;
+            tcp_server_close_socket(listen_sock);
+            sock_state = SOCK_READ;
+            break;
+        case SOCK_READ:
+            nbr = read(client_sock, tcp_rx_buff, sizeof(tcp_rx_buff));
+            if (nbr <= 0)
+            {
+                sock_state = SOCK_CLOSE;
+                continue;
+            }
+            len = nbr;
+            switch (settings.gateway[port].mode) {
+            case MODE_MODBUS_TCP_RTU:
+                modbus_tcp_rtu(&tcp_data, &rtu_data, &len);
+                break;
+            case MODE_MODBUS_RTU_TCP:
+                memcpy(rtu_data.tx, tcp_data.rx, len);
+                break;
+            }
+            xfer[port].tx.data = edma_buff[port].tx;
+            xfer[port].tx.dataSize = len;
+            RS485(port, OUTPUT);
+            LPUART_SendEDMA(base, handle, &xfer[port].tx);
+            sock_state = SOCK_WRITE;
+            break;
+        case SOCK_WRITE:
+            if (xSemaphoreTake(lpuart_event[port], response) == pdTRUE)
+            {
+                if (modbus_crc_check(&rtu_data, &len) == false)
+                    modbus_crc_error(&rtu_data, &len);
+            }
+            else
+            {
+                modbus_slave_timeout(&rtu_data, &len);
+            }
+            switch (settings.gateway[port].mode) {
+            case MODE_MODBUS_TCP_RTU:
+                modbus_rtu_tcp(&tcp_data, &rtu_data, &len);
+                break;
+            case MODE_MODBUS_RTU_TCP:
+                memcpy(tcp_data.tx, rtu_data.rx, len);
+                break;
+            }
+            nbr = write(client_sock, tcp_tx_buff, len);
+            if (nbr < 0)
+            {
+                sock_state = SOCK_CLOSE;
+                continue;
+            }
+            sock_state = SOCK_READ;
+            break;
+        case SOCK_CLOSE:
+            tcp_server_close_socket(client_sock);
+            listen_sock = tcp_server_init(settings.gateway[port].port);
+            sock_state = SOCK_ACCEPT;
+            break;
+        }
+    }
+}
+
+void serial_routine(uint32_t port)
+{
+    switch (settings.gateway[port].mode) {
+    case MODE_MODBUS_RTU:
+        serial_mode_slave_routine(port);
+        break;
+    case MODE_MODBUS_TCP_RTU:
+    case MODE_MODBUS_RTU_TCP:
+        serial_mode_gateway_routine(port);
+        break;
     }
 }

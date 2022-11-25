@@ -2,6 +2,7 @@
 #define _MODBUS_H_
 
 #include <stdint.h>
+#include <stdbool.h>
 
 #define MODBUS_READ_HOLDING_REGS        0x03
 #define MODBUS_ADU_WITHOUT_CRC_SIZE     6
@@ -77,9 +78,15 @@ typedef struct modbus_data {
     uint16_t *data;
 } modbus_data_t;
 
-void modbus_rtu_read(modbus_data_t *mbd);
+void modbus_rtu_read(uint32_t port, modbus_data_t *mbd);
 uint32_t modbus_rtu_response(modbus_data_t *mbd);
 void modbus_tcp_read(modbus_data_t *mbd);
 uint32_t modbus_tcp_response(modbus_data_t *mbd);
+void modbus_set_slave_id(uint32_t port, uint8_t id);
+void modbus_tcp_rtu(modbus_data_t *tcp, modbus_data_t *rtu, uint32_t *len);
+bool modbus_crc_check(modbus_data_t *rtu, uint32_t *len);
+void modbus_crc_error(modbus_data_t *rtu, uint32_t *len);
+void modbus_slave_timeout(modbus_data_t *rtu, uint32_t *len);
+void modbus_rtu_tcp(modbus_data_t *tcp, modbus_data_t *rtu, uint32_t *len);
 
 #endif /* _MODBUS_H_ */

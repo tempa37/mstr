@@ -241,11 +241,13 @@ static int ssi_gateway_settings(HTTPSRV_SSI_PARAM_STRUCT *param)
 
     memset(buf, 0, sizeof(buf));
     sprintf(buf, "\"mode_\":[\"%s\",\"%s\"],\"port_\":[%u,%u],"
-            "\"time_\":[%u,%u]",
+            "\"time_\":[%u,%u],\"resp_\":[%u,%u],\"id_\":[%u,%u]",
             mode_array[settings.gateway[RS1].mode],
             mode_array[settings.gateway[RS2].mode],
             settings.gateway[RS1].port, settings.gateway[RS2].port,
-            settings.gateway[RS1].timeout, settings.gateway[RS2].timeout);
+            settings.gateway[RS1].timeout, settings.gateway[RS2].timeout,
+            settings.gateway[RS1].response, settings.gateway[RS2].response,
+            settings.gateway[RS1].id, settings.gateway[RS2].id);
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
@@ -965,6 +967,14 @@ static int cgi_gateway_settings(HTTPSRV_CGI_REQ_STRUCT *param)
             cgi_get_varval(buffer, "time_1", cgi_data, sizeof(cgi_data));
             settings.gateway[RS1].timeout = strtoul(cgi_data, NULL, 10);
 
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "resp_1", cgi_data, sizeof(cgi_data));
+            settings.gateway[RS1].response = strtoul(cgi_data, NULL, 10);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "id_1", cgi_data, sizeof(cgi_data));
+            settings.gateway[RS1].id = strtoul(cgi_data, NULL, 10);
+
             /* second RS-485 port */
             memset(cgi_data, 0, sizeof(cgi_data));
             cgi_get_varval(buffer, "mode_2", cgi_data, sizeof(cgi_data));
@@ -984,6 +994,14 @@ static int cgi_gateway_settings(HTTPSRV_CGI_REQ_STRUCT *param)
             memset(cgi_data, 0, sizeof(cgi_data));
             cgi_get_varval(buffer, "time_2", cgi_data, sizeof(cgi_data));
             settings.gateway[RS2].timeout = strtoul(cgi_data, NULL, 10);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "resp_2", cgi_data, sizeof(cgi_data));
+            settings.gateway[RS2].response = strtoul(cgi_data, NULL, 10);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "id_2", cgi_data, sizeof(cgi_data));
+            settings.gateway[RS2].id = strtoul(cgi_data, NULL, 10);
         }
 
         /* Write the response using chunked transmission coding. */
@@ -1292,7 +1310,7 @@ static void tcp_server_thread(void *arg)
     LWIP_UNUSED_ARG(arg);
     int socket;
 
-    socket = tcp_server_init();
+    socket = tcp_server_init(TCP_PORT);
 
     while (1)
     {

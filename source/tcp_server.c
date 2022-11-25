@@ -8,7 +8,6 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "lwip/err.h"
-#include "lwip/sockets.h"
 #include "lwip/sys.h"
 #include "lwip/netdb.h"
 
@@ -18,7 +17,7 @@
 static uint8_t tcp_rx_buff[TCP_BUFF_SIZE];
 static uint8_t tcp_tx_buff[TCP_BUFF_SIZE];
 
-static int tcp_server_create_socket(uint16_t port)
+int tcp_server_create_socket(uint16_t port)
 {
     struct sockaddr_storage dest_addr;
     int listen_sock, err, opt;
@@ -52,18 +51,18 @@ static int tcp_server_create_socket(uint16_t port)
     return listen_sock;
 }
 
-int tcp_server_init(void)
+int tcp_server_init(uint16_t port)
 {
     int sock;
 
-    sock = tcp_server_create_socket(TCP_PORT);
+    sock = tcp_server_create_socket(port);
     if (sock < 0)
         vTaskDelete(NULL);
 
     return sock;
 }
 
-static int tcp_server_accept_client(int listen_socket, struct timeval tv)
+int tcp_server_accept_client(int listen_socket, struct timeval tv)
 {
     struct sockaddr_storage source_addr;
     socklen_t addr_len = sizeof(source_addr);
@@ -157,7 +156,7 @@ void tcp_server_routine(int listen_sock)
             break;
         case SOCK_CLOSE:
             tcp_server_close_socket(client_sock);
-            listen_sock = tcp_server_init();
+            listen_sock = tcp_server_init(TCP_PORT);
             sock_state = SOCK_ACCEPT;
             break;
         }

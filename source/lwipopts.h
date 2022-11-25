@@ -51,6 +51,9 @@
  */
 #define SO_REUSE 1
 
+#define MEMP_NUM_NETBUF     10
+#define MEMP_NUM_NETCONN    10
+
 /* ---------- Core locking ---------- */
 
 #define LWIP_TCPIP_CORE_LOCKING 1
@@ -82,14 +85,14 @@ void sys_mark_tcpip_thread(void);
  * a lot of data that needs to be copied, this should be set high.
  */
 #ifndef MEM_SIZE
-#define MEM_SIZE (22 * 1024)
+#define MEM_SIZE (30 * 1024)
 #endif
 
 /* MEMP_NUM_PBUF: the number of memp struct pbufs. If the application
    sends a lot of data out of ROM (or other static memory), this
    should be set high. */
 #ifndef MEMP_NUM_PBUF
-#define MEMP_NUM_PBUF 15
+#define MEMP_NUM_PBUF 30
 #endif
 /* MEMP_NUM_UDP_PCB: the number of UDP protocol control blocks. One
    per active UDP "connection". */
@@ -99,12 +102,12 @@ void sys_mark_tcpip_thread(void);
 /* MEMP_NUM_TCP_PCB: the number of simulatenously active TCP
    connections. */
 #ifndef MEMP_NUM_TCP_PCB
-#define MEMP_NUM_TCP_PCB 10
+#define MEMP_NUM_TCP_PCB 15
 #endif
 /* MEMP_NUM_TCP_PCB_LISTEN: the number of listening TCP
    connections. */
 #ifndef MEMP_NUM_TCP_PCB_LISTEN
-#define MEMP_NUM_TCP_PCB_LISTEN 6
+#define MEMP_NUM_TCP_PCB_LISTEN 10
 #endif
 /* MEMP_NUM_TCP_SEG: the number of simultaneously queued TCP
    segments. */
@@ -120,7 +123,7 @@ void sys_mark_tcpip_thread(void);
 /* ---------- Pbuf options ---------- */
 /* PBUF_POOL_SIZE: the number of buffers in the pbuf pool. */
 #ifndef PBUF_POOL_SIZE
-#define PBUF_POOL_SIZE 5
+#define PBUF_POOL_SIZE 10
 #endif
 
 /* PBUF_POOL_BUFSIZE: the size of each pbuf in the pbuf pool. */
@@ -165,7 +168,7 @@ void sys_mark_tcpip_thread(void);
 
 /* Enable backlog*/
 #ifndef TCP_LISTEN_BACKLOG
-#define TCP_LISTEN_BACKLOG 1
+#define TCP_LISTEN_BACKLOG 0
 #endif
 
 /* ---------- Network Interfaces options ---------- */
@@ -182,12 +185,12 @@ void sys_mark_tcpip_thread(void);
 /* ---------- DHCP options ---------- */
 /* Enable DHCP module. */
 #ifndef LWIP_DHCP
-#define LWIP_DHCP 1
+#define LWIP_DHCP 0
 #endif
 
 /* ---------- UDP options ---------- */
 #ifndef LWIP_UDP
-#define LWIP_UDP 1
+#define LWIP_UDP 0
 #endif
 #ifndef UDP_TTL
 #define UDP_TTL 255

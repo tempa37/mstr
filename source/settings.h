@@ -54,6 +54,8 @@ typedef struct gateway_struct {
     mode_e mode;
     uint16_t port;
     uint16_t timeout;
+    uint16_t response;
+    uint16_t id;
 } gateway_t;//size = 8 bytes
 
 typedef struct settings_struct {

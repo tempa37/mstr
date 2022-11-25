@@ -188,10 +188,14 @@ static void settings_set_default(settings_t *settings)
     settings->gateway[RS1].mode = MODE_MODBUS_TCP_RTU;
     settings->gateway[RS1].port = 501;
     settings->gateway[RS1].timeout = 5;
+    settings->gateway[RS1].response = 2000;
+    settings->gateway[RS1].id = 1;
 
     settings->gateway[RS2].mode = MODE_MODBUS_RTU;
     settings->gateway[RS2].port = 502;
     settings->gateway[RS2].timeout = 5;
+    settings->gateway[RS2].response = 2000;
+    settings->gateway[RS2].id = 1;
 }
 
 int settings_init(settings_t *settings)

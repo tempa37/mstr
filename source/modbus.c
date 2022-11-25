@@ -15,6 +15,8 @@ static modbus_settings_t mb_set = {
     .reg_num_max = 5
 };
 
+static uint8_t rtu_id[2] = {0x01, 0x01};
+
 static const uint16_t crc16table[] = {
     0x0000, 0xC0C1, 0xC181, 0x0140, 0xC301, 0x03C0, 0x0280, 0xC241,
     0xC601, 0x06C0, 0x0780, 0xC741, 0x0500, 0xC5C1, 0xC481, 0x0440,
@@ -62,9 +64,9 @@ static uint16_t modbus_crc(unsigned char* data, int32_t len)
     return crc;
 }
 
-void modbus_set_slave_id(uint8_t id)
+void modbus_set_slave_id(uint32_t port, uint8_t id)
 {
-    mb_set.slave_id = id;
+    rtu_id[port] = id;
 }
 
 static uint16_t swap_b16(uint16_t num)
@@ -72,7 +74,7 @@ static uint16_t swap_b16(uint16_t num)
     return (((num & 0x00FF) << 8) | ((num & 0xFF00) >> 8));
 }
 
-static modbus_status_t modbus_rtu_validate(uint8_t *data)
+static modbus_status_t modbus_rtu_validate(uint32_t port, uint8_t *data)
 {
     struct modbus_rtu rtu;
     struct modbus_rtu *adu = (struct modbus_rtu *)data;
@@ -84,7 +86,7 @@ static modbus_status_t modbus_rtu_validate(uint8_t *data)
     rtu.reg_num = swap_b16(adu->reg_num);
     rtu.crc = swap_b16(adu->crc);
 
-    if (rtu.slave_id != mb_set.slave_id)
+    if (rtu.slave_id != rtu_id[port])
         return MODBUS_SLAVE_ID_ERROR;
 
     if (rtu.func_code != mb_set.func_code)
@@ -103,9 +105,9 @@ static modbus_status_t modbus_rtu_validate(uint8_t *data)
     return MODBUS_OK;
 }
 
-void modbus_rtu_read(modbus_data_t *mbd)
+void modbus_rtu_read(uint32_t port, modbus_data_t *mbd)
 {
-    mbd->stat = modbus_rtu_validate(mbd->rx);
+    mbd->stat = modbus_rtu_validate(port, mbd->rx);
 }
 
 static modbus_slave_error_t modbus_set_exception(modbus_status_t status)
@@ -308,4 +310,98 @@ uint32_t modbus_tcp_response(modbus_data_t *mbd)
     }
 
     return len;
+}
+
+void modbus_tcp_rtu(modbus_data_t *tcp, modbus_data_t *rtu, uint32_t *len)
+{
+    uint16_t crc;
+    uint32_t lenght;
+
+    lenght = *len - 6;
+    for (uint32_t i = 0; i < lenght; i++)
+        rtu->tx[i] = tcp->rx[6 + i];
+
+    crc = modbus_crc(rtu->tx, lenght);
+    rtu->tx[lenght] = (uint8_t)((crc & 0xFF00) >> 8);
+    rtu->tx[lenght + 1] = (uint8_t)(crc & 0x00FF);
+
+    *len = lenght + 2;
+}
+
+bool modbus_crc_check(modbus_data_t *rtu, uint32_t *len)
+{
+    uint8_t lenght;
+    uint16_t crc;
+
+    switch (rtu->rx[1]) {
+    case 0x01:
+    case 0x02:
+    case 0x03:
+    case 0x04:
+        lenght = 3 + rtu->rx[2];
+        break;
+    case 0x05:
+    case 0x06:
+    case 0x0F:
+    case 0x10:
+        lenght = 6;
+        break;
+    default:
+        lenght = 3;
+    }
+    crc = modbus_crc(rtu->rx, lenght);
+    if ((rtu->rx[lenght] != (uint8_t)((crc & 0xFF00) >> 8)) ||
+            (rtu->rx[lenght + 1] != (uint8_t)(crc & 0x00FF)))
+        return false;
+
+    *len = lenght + 2;
+
+    return true;
+}
+
+void modbus_crc_error(modbus_data_t *rtu, uint32_t *len)
+{
+    uint16_t crc;
+
+    rtu->rx[0] = rtu->tx[0];
+    rtu->rx[1] = rtu->tx[1] | 0x80;
+    rtu->rx[2] = 0x04;
+
+    crc = modbus_crc(rtu->rx, 3);
+    rtu->rx[3] = (uint8_t)((crc & 0xFF00) >> 8);
+    rtu->rx[4] = (uint8_t)(crc & 0x00FF);
+
+    *len = 5;
+}
+
+void modbus_slave_timeout(modbus_data_t *rtu, uint32_t *len)
+{
+    uint16_t crc;
+
+    rtu->rx[0] = rtu->tx[0];
+    rtu->rx[1] = rtu->tx[1] | 0x80;
+    rtu->rx[2] = 0x0B;
+
+    crc = modbus_crc(rtu->rx, 3);
+    rtu->rx[3] = (uint8_t)((crc & 0xFF00) >> 8);
+    rtu->rx[4] = (uint8_t)(crc & 0x00FF);
+
+    *len = 5;
+}
+
+void modbus_rtu_tcp(modbus_data_t *tcp, modbus_data_t *rtu, uint32_t *len)
+{
+    uint16_t lenght;
+
+    for (uint8_t i = 0; i < 4; i++)
+        tcp->tx[i] = tcp->rx[i];
+
+    lenght = *len - 2;
+    tcp->tx[4] = (uint8_t)((lenght & 0xFF00) >> 8);
+    tcp->tx[5] = (uint8_t)(lenght & 0x00FF);
+
+    for (uint8_t i = 0; i < lenght; i++)
+        tcp->tx[6 + i] = rtu->rx[i];
+
+    *len = lenght + 6;
 }

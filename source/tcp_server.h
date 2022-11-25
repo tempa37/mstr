@@ -2,6 +2,7 @@
 #define _TCP_SERVER_H_
 
 #include <stdint.h>
+#include "lwip/sockets.h"
 
 #define TCP_SERVER_STACKSIZE    1000
 
@@ -19,7 +20,10 @@
 
 #define TCP_BUFF_SIZE   512
 
-int tcp_server_init(void);
+int tcp_server_init(uint16_t port);
 void tcp_server_routine(int listen_sock);
+int tcp_server_create_socket(uint16_t port);
+int tcp_server_accept_client(int listen_socket, struct timeval tv);
+void tcp_server_close_socket(int socket);
 
 #endif /* _TCP_SERVER_H_ */

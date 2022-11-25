@@ -12,43 +12,63 @@
     <form name="submit" action="gateway.cgi" method="post">
         <table style="width: 100%">
             <tr>
-                <th class="tbl">Номер порта</th>
-                <th class="tbl">Режим работы</th>
-                <th class="tbl">Сетевой порт</th>
-                <th class="tbl">Таймаут ответа</th>
+                <th class="tbl">Параметры</th>
+                <th class="tbl">RS-485 1</th>
+                <th class="tbl">RS-485 2</th>
             </tr>
             <tr>
-                <td class="tbl"><span style="font-weight:bold">RS-485 1</span></td>
+                <td class="tbl"><span style="font-weight:bold">Режим работы</span></td>
                 <td align="center">
                     <select id="mode_1" name="mode_1">
-                        <option value="tcprtu">Modbus TCP-RTU</option>
+                        <option value="tcprtu">Modbus TCP/RTU</option>
                         <option value="rtutcp">Modbus RTU over TCP</option>
-                        <option value="rawtcp">RAW over TCP</option>
+                        <!-- <option value="rawtcp">RAW over TCP</option> -->
                         <option value="rtu">Modbus RTU Slave</option>
                     </select>
                 </td>
                 <td align="center">
-                    <input type="number" id="port_1" name="port_1" value="501" min="500" max="999"></input>
-                </td>
-                <td align="center">
-                    <input type="number" id="time_1" name="time_1" value="5" min="1" max="99"></input>
+                    <select id="mode_2" name="mode_2">
+                        <option value="tcprtu">Modbus TCP/RTU</option>
+                        <option value="rtutcp">Modbus RTU over TCP</option>
+                        <!-- <option value="rawtcp">RAW over TCP</option> -->
+                        <option value="rtu">Modbus RTU Slave</option>
+                    </select>
                 </td>
             </tr>
             <tr>
-                <td class="tbl"><span style="font-weight:bold">RS-485 2</span></td>
+                <td class="tbl"><span style="font-weight:bold">Сетевой порт</span></td>
                 <td align="center">
-                    <select id="mode_2" name="mode_2">
-                        <option value="tcprtu">Modbus TCP-RTU</option>
-                        <option value="rtutcp">Modbus RTU over TCP</option>
-                        <option value="rawtcp">RAW over TCP</option>
-                        <option value="rtu">Modbus RTU Slave</option>
-                    </select>
+                    <input type="number" id="port_1" name="port_1" value="501" min="500" max="999" style="width: 60px;"></input>
                 </td>
                 <td align="center">
-                    <input type="number" id="port_2" name="port_2" value="502" min="500" max="999"></input>
+                    <input type="number" id="port_2" name="port_2" value="502" min="500" max="999" style="width: 60px;"></input>
+                </td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">Тайм-аут подключения, с</span></td>
+                <td align="center">
+                    <input type="number" id="time_1" name="time_1" value="5" min="1" max="99" style="width: 60px;"></input>
                 </td>
                 <td align="center">
-                    <input type="number" id="time_2" name="time_2" value="5" min="1" max="99"></input>
+                    <input type="number" id="time_2" name="time_2" value="5" min="1" max="99" style="width: 60px;"></input>
+                </td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">Тайм-аут ответа, мс</span></td>
+                <td align="center">
+                    <input type="number" id="resp_1" name="resp_1" value="1000" min="100" max="5000" step="100" style="width: 60px;"></input>
+                </td>
+                <td align="center">
+                    <input type="number" id="resp_2" name="resp_2" value="1000" min="100" max="5000" step="100" style="width: 60px;"></input>
+                </td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">Идентификатор</span></td>
+                <td align="center">
+                    <input type="number" id="id_1" name="id_1" value="1" min="1" max="254" style="width: 60px;"></input>
+                </td>
+                <td align="center">
+                    <input type="number" id="id_2" name="id_2" value="1" min="1" max="254" style="width: 60px;"></input>
                 </td>
             </tr>
         </table>
