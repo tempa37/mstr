@@ -98,6 +98,26 @@ static void cgi_urldecode(char *url);
 
 extern const HTTPSRV_FS_DIR_ENTRY httpsrv_fs_data[];
 
+/*
+ * Authentication users
+ */
+static const HTTPSRV_AUTH_USER_STRUCT users[] = {
+    {"admin", "pass"}, {NULL, NULL} /* Array terminator */
+};
+
+/*
+ * Authentication information.
+ */
+#define REALM_TEXT      "Введите данные для авторизации!"
+static const HTTPSRV_AUTH_REALM_STRUCT auth_realms[] = {
+    {REALM_TEXT, "/rs485.shtml", HTTPSRV_AUTH_BASIC, users},
+    {REALM_TEXT, "/gateway.shtml", HTTPSRV_AUTH_BASIC, users},
+    {REALM_TEXT, "/network.shtml", HTTPSRV_AUTH_BASIC, users},
+    {REALM_TEXT, "/ota.shtml", HTTPSRV_AUTH_BASIC, users},
+    {REALM_TEXT, "/reboot.shtml", HTTPSRV_AUTH_BASIC, users},
+    {NULL, NULL, HTTPSRV_AUTH_INVALID, NULL} /* Array terminator */
+};
+
 const HTTPSRV_CGI_LINK_STRUCT cgi_lnk_tbl[] = {
     {"upload", cgi_ota_upload},
     {"rs485", cgi_rs485_settings},
@@ -1228,7 +1248,7 @@ static void http_server_socket_init(void)
     memset(&params, 0, sizeof(params));
     params.root_dir   = "";
     params.index_page = "/index.html";
-    /* params.auth_table  = auth_realms; */
+    params.auth_table  = auth_realms;
     params.cgi_lnk_tbl = cgi_lnk_tbl;
     params.ssi_lnk_tbl = ssi_lnk_tbl;
 #if HTTPSRV_CFG_MBEDTLS_ENABLE
