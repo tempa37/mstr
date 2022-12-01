@@ -48,6 +48,8 @@
 #include "oled_display.h"
 #include "serial.h"
 #include "tcp_server.h"
+#include "ltc4162.h"
+#include "read_write_lock.h"
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
@@ -88,6 +90,7 @@ static int ssi_main_status(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_network_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_rs485_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_gateway_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
+static int ssi_ltc4162_status(HTTPSRV_SSI_PARAM_STRUCT *param);
 
 static bool cgi_get_varval(char *src, char *var_name, char *dst, uint32_t length);
 static void cgi_urldecode(char *url);
@@ -108,7 +111,7 @@ static const HTTPSRV_AUTH_USER_STRUCT users[] = {
 /*
  * Authentication information.
  */
-#define REALM_TEXT      "Введите данные для авторизации!"
+#define REALM_TEXT      "Enter login and password"
 static const HTTPSRV_AUTH_REALM_STRUCT auth_realms[] = {
     {REALM_TEXT, "/rs485.shtml", HTTPSRV_AUTH_BASIC, users},
     {REALM_TEXT, "/gateway.shtml", HTTPSRV_AUTH_BASIC, users},
@@ -134,10 +137,12 @@ const HTTPSRV_SSI_LINK_STRUCT ssi_lnk_tbl[] = {
     {"network_settings", ssi_network_settings},
     {"rs485_settings", ssi_rs485_settings},
     {"gateway_settings", ssi_gateway_settings},
+    {"ltc4162_status", ssi_ltc4162_status},
     {0, 0} // DO NOT REMOVE - last item - end of table
 };
 
 volatile uint64_t global_tick_counter;
+ReadWriteLock_t *ltc4162_lock;
 
 /*******************************************************************************
  * Code
@@ -268,6 +273,37 @@ static int ssi_gateway_settings(HTTPSRV_SSI_PARAM_STRUCT *param)
             settings.gateway[RS1].timeout, settings.gateway[RS2].timeout,
             settings.gateway[RS1].response, settings.gateway[RS2].response,
             settings.gateway[RS1].id, settings.gateway[RS2].id);
+
+    HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
+    return (0);
+}
+
+/* Server Side Include callback for LTC4162 page status. */
+static int ssi_ltc4162_status(HTTPSRV_SSI_PARAM_STRUCT *param)
+{
+    char buf[512];
+    ltc_data_t ltc_temp;
+
+    ReaderLock(ltc4162_lock);
+    ltc_temp = ltc_data;
+    ReaderUnlock(ltc4162_lock);
+
+    memset(buf, 0, sizeof(buf));
+    sprintf(buf, "\"charger_state\":%u,\"charge_status\":%u,"
+            "\"system_status\":%u,\"vbat\":%.2f,\"vin\":%.2f,"
+            "\"vout\":%.2f,\"ibat\":%.2f,\"iin\":%.2f,"
+            "\"die_temp\":%.2f,\"thermistor_voltage\":%.2f,"
+            "\"chem_cells\":%u",
+            ltc_temp.charger_state, ltc_temp.charge_status,
+            ltc_temp.system_status,
+            LTC4162_VBAT_FORMAT_I2R(ltc_temp.vbat),
+            LTC4162_VIN_FORMAT_I2R(ltc_temp.vin),
+            LTC4162_VOUT_FORMAT_I2R(ltc_temp.vout),
+            LTC4162_IBAT_FORMAT_I2R(ltc_temp.ibat),
+            LTC4162_IIN_FORMAT_I2R(ltc_temp.iin),
+            LTC4162_DIE_TEMP_FORMAT_I2R(ltc_temp.die_temp),
+            LTC4162_NTCS0402E3103FLT_I2R(ltc_temp.thermistor_voltage),
+            ltc_temp.chem_cells);
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
@@ -1342,6 +1378,24 @@ static void tcp_server_thread(void *arg)
 }
 
 /*!
+ * @brief LTC4162 function
+ */
+static void ltc4162_thread(void *arg)
+{
+    LWIP_UNUSED_ARG(arg);
+
+    ltc4162_init();
+
+    while (1)
+    {
+        ltc4162_routine();
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+
+    vTaskDelete(NULL);
+}
+
+/*!
  * @brief Main function.
  */
 int main(void)
@@ -1368,8 +1422,6 @@ int main(void)
     NVIC_SetPriority(DMA5_DMA21_IRQn, 7);
 
     NVIC_SetPriority(LPI2C1_IRQn, 8);
-    NVIC_SetPriority(DMA6_DMA22_IRQn, 8);
-    NVIC_SetPriority(DMA7_DMA23_IRQn, 8);
 
     IOMUXC_EnableMode(IOMUXC_GPR, kIOMUXC_GPR_ENET1TxClkOutputDir, true);
 
@@ -1396,6 +1448,8 @@ int main(void)
 
     settings_init(&settings);
 
+    ltc4162_lock = CreateReadWriteLockPreferWriter();
+
     PRINTF("Build " __DATE__ " " __TIME__ "\r\n");
 
     /* create server thread in RTOS */
@@ -1412,6 +1466,9 @@ int main(void)
             LWIP_ASSERT("main(): Task creation failed.", 0);
 
     if (sys_thread_new("tcp_server", tcp_server_thread, NULL, TCP_SERVER_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
+        LWIP_ASSERT("main(): Task creation failed.", 0);
+
+    if (sys_thread_new("ltc4162", ltc4162_thread, NULL, LTC4162_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
         LWIP_ASSERT("main(): Task creation failed.", 0);
 
     /* run RTOS */

@@ -81,8 +81,6 @@ instance:
       - 3: []
       - 4: []
       - 5: []
-      - 6: []
-      - 7: []
     - edma_channels: []
     - errInterruptConfig:
       - enableErrInterrupt: 'false'
@@ -453,107 +451,6 @@ void LPUART1_init(void) {
 }
 
 /***********************************************************************************************************************
- * LPI2C1 initialization code
- **********************************************************************************************************************/
-/* clang-format off */
-/* TEXT BELOW IS USED AS SETTING FOR TOOLS *************************************
-instance:
-- name: 'LPI2C1'
-- type: 'lpi2c'
-- mode: 'master'
-- custom_name_enabled: 'false'
-- type_id: 'lpi2c_6b71962515c3208facfccd030afebc98'
-- functional_group: 'BOARD_InitPeripherals'
-- peripheral: 'LPI2C1'
-- config_sets:
-  - main:
-    - clockSource: 'Lpi2cClock'
-    - clockSourceFreq: 'BOARD_BootClockRUN'
-  - interrupt_vector: []
-  - master:
-    - mode: 'edma'
-    - config:
-      - enableMaster: 'true'
-      - enableDoze: 'true'
-      - debugEnable: 'false'
-      - ignoreAck: 'false'
-      - pinConfig: 'kLPI2C_2PinOpenDrain'
-      - baudRate_Hz: '100000'
-      - busIdleTimeout_ns: '0'
-      - pinLowTimeout_ns: '0'
-      - sdaGlitchFilterWidth_ns: '0'
-      - sclGlitchFilterWidth_ns: '0'
-      - hostRequest:
-        - enable: 'false'
-        - source: 'kLPI2C_HostRequestExternalPin'
-        - polarity: 'kLPI2C_HostRequestPinActiveHigh'
-    - edma:
-      - channels:
-        - enableReceive: 'true'
-        - receive:
-          - uid: '1669016553740'
-          - eDMAn: '6'
-          - eDMA_source: 'kDmaRequestMuxLPI2C1'
-          - enableTriggerPIT: 'false'
-          - init_channel_priority: 'false'
-          - edma_channel_Preemption:
-            - enableChannelPreemption: 'false'
-            - enablePreemptAbility: 'false'
-            - channelPriority: '0'
-          - enable_custom_name: 'false'
-        - enableTransmit: 'true'
-        - transmit:
-          - uid: '1669016553740'
-          - eDMAn: '7'
-          - enableTriggerPIT: 'false'
-          - init_channel_priority: 'false'
-          - edma_channel_Preemption:
-            - enableChannelPreemption: 'false'
-            - enablePreemptAbility: 'false'
-            - channelPriority: '0'
-          - enable_custom_name: 'false'
-      - transfer:
-        - enable_custom_handle: 'false'
-        - callback:
-          - name: 'LPI2C1_MasterUserCallback'
-          - userData: ''
- * BE CAREFUL MODIFYING THIS COMMENT - IT IS YAML SETTINGS FOR TOOLS **********/
-/* clang-format on */
-const lpi2c_master_config_t LPI2C1_masterConfig = {
-  .enableMaster = true,
-  .enableDoze = true,
-  .debugEnable = false,
-  .ignoreAck = false,
-  .pinConfig = kLPI2C_2PinOpenDrain,
-  .baudRate_Hz = 100000UL,
-  .busIdleTimeout_ns = 0UL,
-  .pinLowTimeout_ns = 0UL,
-  .sdaGlitchFilterWidth_ns = 0U,
-  .sclGlitchFilterWidth_ns = 0U,
-  .hostRequest = {
-    .enable = false,
-    .source = kLPI2C_HostRequestExternalPin,
-    .polarity = kLPI2C_HostRequestPinActiveHigh
-  }
-};
-edma_handle_t LPI2C1_Handle;
-edma_handle_t LPI2C1_TX_Handle;
-lpi2c_master_edma_handle_t LPI2C1_masterHandle;
-
-static void LPI2C1_init(void) {
-  LPI2C_MasterInit(LPI2C1_PERIPHERAL, &LPI2C1_masterConfig, LPI2C1_CLOCK_FREQ);
-  /* Set the source kDmaRequestMuxLPI2C1 request in the DMAMUX */
-  DMAMUX_SetSource(LPI2C1_DMAMUX_BASEADDR, LPI2C1_DMA_CHANNEL, LPI2C1_DMA_REQUEST);
-  /* Enable the channel 6 in the DMAMUX */
-  DMAMUX_EnableChannel(LPI2C1_DMAMUX_BASEADDR, LPI2C1_DMA_CHANNEL);
-  /* Create the eDMA LPI2C1_Handle handle */
-  EDMA_CreateHandle(&LPI2C1_Handle, LPI2C1_DMA_BASEADDR, LPI2C1_DMA_CHANNEL);
-  /* Create the eDMA LPI2C1_TX_Handle handle */
-  EDMA_CreateHandle(&LPI2C1_TX_Handle, LPI2C1_TX_DMA_BASEADDR, LPI2C1_TX_DMA_CHANNEL);
-  LPI2C_MasterCreateEDMAHandle(LPI2C1_PERIPHERAL, &LPI2C1_masterHandle, &LPI2C1_Handle, &LPI2C1_TX_Handle, LPI2C1_MasterUserCallback, NULL);
-}
-
-/***********************************************************************************************************************
  * ADC2 initialization code
  **********************************************************************************************************************/
 /* clang-format off */
@@ -661,7 +558,6 @@ void BOARD_InitPeripherals(void)
   LPSPI1_init();
   //LPUART2_init();
   //LPUART1_init();
-  LPI2C1_init();
   ADC2_init();
 }
 

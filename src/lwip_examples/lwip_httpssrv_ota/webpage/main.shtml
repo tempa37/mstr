@@ -14,7 +14,7 @@
             <th colspan="2" class="tbl">Информация об устройстве</th>
         </tr>
         <tr>
-            <td class="tbl"><span style="font-weight:bold">Имя устройства</span></td>
+            <td class="tbl" width="50%"><span style="font-weight:bold">Имя устройства</span></td>
             <td align="center"><span id="name">IMPULS-3</span></td>
         </tr>
         <tr>
