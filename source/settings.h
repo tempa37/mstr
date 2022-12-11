@@ -12,7 +12,7 @@
 
 #define DEVICE_NAME         "IMPULS-3"
 #define HARDWARE_VER        "2.4"
-#define SOFTWARE_VER        "1.9"
+#define SOFTWARE_VER        "2.0"
 
 #define DEFAULT_IP_ADDR     "192.168.60.1"
 #define DEFAULT_NETMASK     "255.255.255.0"

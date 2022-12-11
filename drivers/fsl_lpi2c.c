@@ -1056,7 +1056,7 @@ void LPI2C_MasterTransferCreateHandle(LPI2C_Type *base,
  */
 static status_t LPI2C_RunTransferStateMachine(LPI2C_Type *base, lpi2c_master_handle_t *handle, bool *isDone)
 {
-    uint32_t status;
+    uint32_t status, flag;
     status_t result = kStatus_Success;
     lpi2c_master_transfer_t *xfer;
     size_t txCount;
@@ -1069,7 +1069,7 @@ static status_t LPI2C_RunTransferStateMachine(LPI2C_Type *base, lpi2c_master_han
     *isDone = false;
 
     /* Check for errors. */
-    status = LPI2C_MasterGetStatusFlags(base);
+    flag = status = LPI2C_MasterGetStatusFlags(base);
 
     /* Get fifo counts. */
     LPI2C_MasterGetFifoCounts(base, &rxCount, &txCount);
@@ -1093,6 +1093,11 @@ static status_t LPI2C_RunTransferStateMachine(LPI2C_Type *base, lpi2c_master_han
     }
 
     result = LPI2C_MasterCheckAndClearError(base, status);
+    if (kStatus_Success == result)
+    {
+        if (!(flag & 0x3))
+            return kStatus_LPI2C_Timeout;
+    }
 
     if (kStatus_Success == result)
     {

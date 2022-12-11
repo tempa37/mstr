@@ -110,12 +110,17 @@ status_t LPI2C_RTOS_Transfer(lpi2c_rtos_handle_t *handle, lpi2c_master_transfer_
     status = LPI2C_MasterTransferNonBlocking(handle->base, &handle->drv_handle, transfer);
     if (status != kStatus_Success)
     {
+        LPI2C_MasterTransferAbort(handle->base, &handle->drv_handle);
         (void)xSemaphoreGive(handle->mutex);
         return status;
     }
 
     /* Wait for transfer to finish */
-    (void)xSemaphoreTake(handle->semaphore, portMAX_DELAY);
+    if (xSemaphoreTake(handle->semaphore, pdMS_TO_TICKS(100)) != pdTRUE)
+    {
+        handle->async_status = kStatus_LPI2C_Timeout;
+        LPI2C_MasterTransferAbort(handle->base, &handle->drv_handle);
+    }
 
     /* Unlock resource mutex */
     (void)xSemaphoreGive(handle->mutex);

@@ -15,7 +15,8 @@
 #define OLED_WIDTH      128
 #define OLED_HEIGHT     128
 
-#define DELAY_MS(x)     (vTaskDelay(pdMS_TO_TICKS(x)))
+#define OLED_SLEEP_ON   0xAE
+#define OLED_SLEEP_OFF  0xAF
 
 enum reg_type { REG_CMD, REG_DATA };
 

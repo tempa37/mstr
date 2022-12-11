@@ -22,6 +22,10 @@
             <td align="center"><span id="die_temp">25.0 C</span></td>
         </tr>
         <tr>
+            <td class="tbl"><span style="font-weight:bold">Конфиг. биты</span></td>
+            <td align="center"><span id="config_bits">0</span></td>
+        </tr>
+        <tr>
             <td class="tbl"><span style="font-weight:bold">Статус заряда</span></td>
             <td align="center"><span id="charge_status">charger_off</span></td>
         </tr>
@@ -117,6 +121,8 @@
                     doc.textContent = bstat[getBit(status[id], 8)];
                 else if (id == "chem_cells")
                     doc.textContent = status[id] & 0x0F;
+                else
+                    doc.textContent = status[id];
             })
         }
     </script>

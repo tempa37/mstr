@@ -293,7 +293,7 @@ static int ssi_ltc4162_status(HTTPSRV_SSI_PARAM_STRUCT *param)
             "\"system_status\":%u,\"vbat\":%.2f,\"vin\":%.2f,"
             "\"vout\":%.2f,\"ibat\":%.2f,\"iin\":%.2f,"
             "\"die_temp\":%.2f,\"thermistor_voltage\":%.2f,"
-            "\"chem_cells\":%u",
+            "\"chem_cells\":%u,\"config_bits\":%u",
             ltc_temp.charger_state, ltc_temp.charge_status,
             ltc_temp.system_status,
             LTC4162_VBAT_FORMAT_I2R(ltc_temp.vbat),
@@ -303,7 +303,7 @@ static int ssi_ltc4162_status(HTTPSRV_SSI_PARAM_STRUCT *param)
             LTC4162_IIN_FORMAT_I2R(ltc_temp.iin),
             LTC4162_DIE_TEMP_FORMAT_I2R(ltc_temp.die_temp),
             LTC4162_NTCS0402E3103FLT_I2R(ltc_temp.thermistor_voltage),
-            ltc_temp.chem_cells);
+            ltc_temp.chem_cells, ltc_temp.config_bits);
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
@@ -1413,15 +1413,15 @@ int main(void)
     NVIC_SetPriority(DMA0_DMA16_IRQn, 9);
     NVIC_SetPriority(DMA1_DMA17_IRQn, 9);
 
-    NVIC_SetPriority(LPUART2_IRQn, 7);
-    NVIC_SetPriority(DMA2_DMA18_IRQn, 7);
-    NVIC_SetPriority(DMA3_DMA19_IRQn, 7);
+    NVIC_SetPriority(LPUART2_IRQn, 8);
+    NVIC_SetPriority(DMA2_DMA18_IRQn, 8);
+    NVIC_SetPriority(DMA3_DMA19_IRQn, 8);
 
-    NVIC_SetPriority(LPUART1_IRQn, 7);
-    NVIC_SetPriority(DMA4_DMA20_IRQn, 7);
-    NVIC_SetPriority(DMA5_DMA21_IRQn, 7);
+    NVIC_SetPriority(LPUART1_IRQn, 8);
+    NVIC_SetPriority(DMA4_DMA20_IRQn, 8);
+    NVIC_SetPriority(DMA5_DMA21_IRQn, 8);
 
-    NVIC_SetPriority(LPI2C1_IRQn, 8);
+    NVIC_SetPriority(LPI2C1_IRQn, 7);
 
     IOMUXC_EnableMode(IOMUXC_GPR, kIOMUXC_GPR_ENET1TxClkOutputDir, true);
 
@@ -1451,6 +1451,7 @@ int main(void)
     ltc4162_lock = CreateReadWriteLockPreferWriter();
 
     PRINTF("Build " __DATE__ " " __TIME__ "\r\n");
+    PRINTF("CPU clock frequency = %u Hz\r\n", CLOCK_GetCpuClkFreq());
 
     /* create server thread in RTOS */
     if (sys_thread_new("main", main_thread, NULL, HTTPD_STACKSIZE, HTTPD_PRIORITY) == NULL)

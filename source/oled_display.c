@@ -14,12 +14,18 @@
 #include "peripherals.h"
 #include "oled_display.h"
 #include "GUI_paint.h"
+#include "logo.h"
+#include "ltc4162.h"
+#include "settings.h"
+#include "read_write_lock.h"
 
 #define TRANSFER_SIZE   (OLED_WIDTH * OLED_HEIGHT * 2)
 
 AT_NONCACHEABLE_SECTION_INIT(uint8_t edma_buffer[TRANSFER_SIZE]) = {0};
 static uint8_t image_buffer[TRANSFER_SIZE];
 SemaphoreHandle_t lpspi_event = NULL;
+
+extern ReadWriteLock_t *ltc4162_lock;
 
 /*!
  * @brief LPSPI1 Transfer Callback
@@ -86,26 +92,26 @@ static void oled_display_config(void)
     oled_write_t write;
 
     write.data = edma_buffer;
-    // command lock
+    // Set Command Lock
     data[0] = 0xFD;
     write.reg = REG_CMD;
     write.data_size = 1;
     oled_display_write(&write);
-
+    // Unlock OLED driver IC MCU interface from entering command
     data[0] = 0x12;
     write.reg = REG_DATA;
     oled_display_write(&write);
-    // command lock
+    // Set Command Lock
     data[0] = 0xFD;
     write.reg = REG_CMD;
     oled_display_write(&write);
-
+    // Command A2,B1,B3,BB,BE,C1 accessible if in unlock state
     data[0] = 0xB1;
     write.reg = REG_DATA;
     oled_display_write(&write);
 
     data[0] = 0xAE;     // display off
-    data[1] = 0xA4;     // Normal Display mode
+    data[1] = 0xA4;     // All OFF display mode
     data[2] = 0x15;     // set column address
     write.reg = REG_CMD;
     write.data_size = 3;
@@ -127,20 +133,20 @@ static void oled_display_config(void)
     write.reg = REG_DATA;
     write.data_size = 2;
     oled_display_write(&write);
-
+    // Front Clock Divider (DivSet)/Oscillator Frequency
     data[0] = 0xB3;
     write.reg = REG_CMD;
     write.data_size = 1;
     oled_display_write(&write);
-
+    // DivSet divide by 2
     data[0] = 0xF1;
     write.reg = REG_DATA;
     oled_display_write(&write);
-
+    // Set MUX Ratio
     data[0] = 0xCA;
     write.reg = REG_CMD;
     oled_display_write(&write);
-
+    // 127MUX
     data[0] = 0x7F;
     write.reg = REG_DATA;
     oled_display_write(&write);
@@ -169,84 +175,84 @@ static void oled_display_config(void)
     write.reg = REG_DATA;
     oled_display_write(&write);
 
-    data[0] = 0xAB;
-    data[1] = 0x01;
-    data[2] = 0xB4;
+    data[0] = 0xAB;     // Function Selection
+    data[1] = 0x01;     // default
+    data[2] = 0xB4;     // Set Segment Low Voltage
     write.reg = REG_CMD;
     write.data_size = 3;
     oled_display_write(&write);
 
-    data[0] = 0xA0;
-    data[1] = 0xB5;
-    data[2] = 0x55;
+    data[0] = 0xA0;     // external VSL
+    data[1] = 0xB5;     // default
+    data[2] = 0x55;     // default
     write.reg = REG_DATA;
     oled_display_write(&write);
-
+    // Set Contrast Current for Color A,B,C
     data[0] = 0xC1;
     write.reg = REG_CMD;
     write.data_size = 1;
     oled_display_write(&write);
 
-    data[0] = 0xC8;
-    data[1] = 0x80;
-    data[2] = 0xC0;
+    data[0] = 0xC8;     // Color A
+    data[1] = 0x80;     // Color B
+    data[2] = 0xC0;     // Color C
     write.reg = REG_DATA;
     write.data_size = 3;
     oled_display_write(&write);
-
+    // Master Contrast Current Control
     data[0] = 0xC7;
     write.reg = REG_CMD;
     write.data_size = 1;
     oled_display_write(&write);
-
+    // no change (default)
     data[0] = 0x0F;
     write.reg = REG_DATA;
     oled_display_write(&write);
-
+    // Set Reset (Phase 1) / Pre-charge (Phase 2) period
     data[0] = 0xB1;
     write.reg = REG_CMD;
     oled_display_write(&write);
-
+    // Phase 1 = 5 DCLKs / Phase 2 = 3 DCLKs
     data[0] = 0x32;
     write.reg = REG_DATA;
     oled_display_write(&write);
-
+    // Display Enhancement
     data[0] = 0xB2;
     write.reg = REG_CMD;
     oled_display_write(&write);
-
+    // enhance display performance
     data[0] = 0xA4;
     data[1] = 0x00;
     data[2] = 0x00;
     write.reg = REG_DATA;
     write.data_size = 3;
     oled_display_write(&write);
-
+    // Set Pre-charge voltage
     data[0] = 0xBB;
     write.reg = REG_CMD;
     write.data_size = 1;
     oled_display_write(&write);
-
+    // default
     data[0] = 0x17;
     write.reg = REG_DATA;
     oled_display_write(&write);
-
+    // Set Second Pre-charge Period
     data[0] = 0xB6;
     write.reg = REG_CMD;
     oled_display_write(&write);
-
+    // 1 DCLKS
     data[0] = 0x01;
     write.reg = REG_DATA;
     oled_display_write(&write);
-
+    // Set VCOMH Voltage
     data[0] = 0xBE;
     write.reg = REG_CMD;
     oled_display_write(&write);
-
+    // 0.82 x VCC (default)
     data[0] = 0x05;
     write.reg = REG_DATA;
     oled_display_write(&write);
-
+    // Reset to normal display
     data[0] = 0xA6;
     write.reg = REG_CMD;
     oled_display_write(&write);
@@ -255,30 +261,37 @@ static void oled_display_config(void)
 static void oled_display_reset(void)
 {
     OLED_RESET(SET);
-    DELAY_MS(100);
+    DELAY_MS(10);
     OLED_RESET(RESET);
-    DELAY_MS(100);
+    DELAY_MS(10);
     OLED_RESET(SET);
-    DELAY_MS(100);
+    DELAY_MS(200);
 }
 
-void oled_display_init(void)
+static void oled_display_sleep(uint8_t cmd)
 {
     uint8_t *data = edma_buffer;
     oled_write_t write;
 
     write.data = edma_buffer;
-    lpspi_event = xSemaphoreCreateBinary();
 
+    data[0] = cmd;
+    write.reg = REG_CMD;
+    write.data_size = 1;
+    oled_display_write(&write);
+}
+
+static void oled_display_reinit(void)
+{
     oled_display_reset();
     oled_display_config();
 
     DELAY_MS(200);
-    // Turn on the OLED display
-    data[0] = 0xAF;
-    write.reg = REG_CMD;
-    write.data_size = 1;
-    oled_display_write(&write);
+}
+
+void oled_display_init(void)
+{
+    lpspi_event = xSemaphoreCreateBinary();
 }
 
 void oled_display_show(uint8_t x_start, uint8_t y_start, uint8_t x_end, uint8_t y_end)
@@ -440,11 +453,11 @@ static void oled_display_set_params(float voltage, float current)
     Paint_ClearWindows(55, 70, 90, 82, BLACK);
     Paint_ClearWindows(55, 84, 90, 96, BLACK);
 
-    sprintf(buffer, "%.1fВ", voltage);
+    sprintf(buffer, "%.1f В", voltage);
     Paint_DrawString_EN(55, 70, buffer, &Courier12R, BLACK, WHITE);
 
     memset(buffer, 0, sizeof(buffer));
-    sprintf(buffer, "%.1fА", current);
+    sprintf(buffer, "%.1f А", current);
     Paint_DrawString_EN(55, 84, buffer, &Courier12R, BLACK, WHITE);
 }
 
@@ -497,11 +510,9 @@ static void oled_display_set_sys_error(bool error)
     }
 }
 
-void oled_display_routine(void)
+static void oled_display_set_screen_init(uint8_t *image)
 {
-    uint8_t *image = image_buffer;
-
-    oled_display_clear();
+    char ver[10] = {0};
 
     Paint_NewImage(image, OLED_WIDTH, OLED_HEIGHT, 0, BLACK);
     Paint_SetScale(65);
@@ -512,68 +523,71 @@ void oled_display_routine(void)
 
     Paint_DrawRectangle(6, 6, 66, 26, WHITE, DOT_PIXEL_2X2, DRAW_FILL_EMPTY);
     Paint_DrawRectangle(67, 10, 72, 23, WHITE, DOT_PIXEL_1X1, DRAW_FILL_FULL);
-    Paint_DrawString_EN(80, 8, "100%", &Courier16R, BLACK, WHITE);
-
-    Paint_DrawString_EN(22, 28, "идёт зарядка", &Courier12R, BLACK, WHITE);
-    Paint_DrawString_EN(4, 46, "ВХОДНАЯ СЕТЬ", &Courier16R, BLACK, WHITE);
 
     Paint_DrawString_EN(6, 70, "Uвых = ", &Courier12R, BLACK, WHITE);
     Paint_DrawString_EN(6, 84, "Iвых = ", &Courier12R, BLACK, WHITE);
 
-    Paint_DrawString_EN(55, 70, "12.4В", &Courier12R, BLACK, WHITE);
-    Paint_DrawString_EN(55, 84, "0.6А", &Courier12R, BLACK, WHITE);
+    sprintf(ver, "v%s", SOFTWARE_VER);
+    Paint_DrawString_EN(100, 115, ver, &Courier10R, BLACK, WHITE);
+}
 
-    Paint_DrawString_EN(16, 98, "нет калибровки", &Courier12R, BLACK, YELLOW);
+static void oled_display_set_screen_changes(void)
+{
+    ltc_data_t ltc_temp;
+    bool battery = true;
+    bool charge = true;
+    bool rs[2];
+    uint8_t percent = 30;
+    float voltage, current;
 
-    Paint_DrawString_EN(6, 115, "RS-1", &Courier10R, BLACK, WHITE);
-    Paint_DrawString_EN(40, 115, "RS-2", &Courier10R, BLACK, WHITE);
-    Paint_DrawString_EN(100, 115, "v1.9", &Courier10R, BLACK, WHITE);
+    ReaderLock(ltc4162_lock);
+    ltc_temp = ltc_data;
+    ReaderUnlock(ltc4162_lock);
 
-    Paint_DrawRectangle(9, 9, 63, 24, GREEN, DOT_PIXEL_1X1, DRAW_FILL_FULL);
+    if (LTC4162_VIN_FORMAT_I2R(ltc_temp.vin) > 20.0)
+        battery = false;
 
-    oled_display_render(image);
+    if (ltc_temp.charge_status == 0)
+        charge = false;
 
-    DELAY_MS(2000);
+    voltage = LTC4162_VIN_FORMAT_I2R(ltc_temp.vin);
+    current = LTC4162_IIN_FORMAT_I2R(ltc_temp.iin);
 
-    float voltage[] = {1.22, 12.144, 12.27, 14.45, 16.564, 24.324, 12.786, 12.874, 12.981, 14.653, 14.034};
-    float current[] = {0.11, 0.22, 0.33, 0.44, 0.55, 0.66, 0.76, 0.983, 1.23, 1.5674, 1.653};
-    bool rs485_1[] = {false, true, false, true, false, true, false, false, true, true, false};
-    bool rs485_2[] = {false, false, true, true, false, false, true, false, true, false, true};
+    rs[0] = (GPIO_PinRead(GPIO1, 15U) == 0) ? true : false;
+    rs[1] = (GPIO_PinRead(GPIO2, 30U) == 0) ? true : false;
+
+    oled_display_set_charge_val(charge, percent);
+    oled_display_set_input_type(battery);
+    oled_display_set_params(voltage, current);
+    oled_display_set_calibr(false);
+    oled_display_set_rs485(rs[0], rs[1]);
+    //oled_display_set_batt_error();
+    //oled_display_set_sys_error();
+}
+
+void oled_display_routine(void)
+{
+    uint8_t *image = image_buffer;
 
     while (1)
     {
-        for (int i = 0; i < 11; i++)
+        oled_display_reinit();
+        oled_display_render(logo_image);
+        oled_display_sleep(OLED_SLEEP_OFF);
+        DELAY_MS(5000);
+
+        oled_display_set_screen_init(image);
+        oled_display_set_screen_changes();
+        oled_display_sleep(OLED_SLEEP_ON);
+        oled_display_render(image);
+        oled_display_sleep(OLED_SLEEP_OFF);
+        DELAY_MS(1000);
+
+        for (int i = 0; i < 10; i++)
         {
-            oled_display_set_charge_val(true, i * 10);
-            //oled_display_render_part(image, 0, 0, OLED_WIDTH, 40);
-            oled_display_set_input_type(false);
-            //oled_display_render_part(image, 0, 0, OLED_WIDTH, 62);
-            oled_display_set_params(voltage[i], current[i]);
-            oled_display_set_calibr(true);
-            oled_display_set_rs485(rs485_1[i], rs485_2[i]);
+            oled_display_set_screen_changes();
             oled_display_render(image);
             DELAY_MS(1000);
         }
-
-        for (int i = 0; i < 11; i++)
-        {
-            oled_display_set_charge_val(false, i * 10);
-            //oled_display_render_part(image, 0, 0, OLED_WIDTH, 40);
-            oled_display_set_input_type(true);
-            //oled_display_render_part(image, 0, 0, OLED_WIDTH, 62);
-            oled_display_set_params(voltage[i], current[i]);
-            oled_display_set_calibr(false);
-            oled_display_set_rs485(rs485_1[i], rs485_2[i]);
-            oled_display_render(image);
-            DELAY_MS(1000);
-        }
-
-        oled_display_set_batt_error(true);
-        oled_display_render(image);
-        DELAY_MS(1000);
-        oled_display_set_sys_error(true);
-        oled_display_render(image);
-        DELAY_MS(1000);
-        oled_display_set_batt_error(false);
     }
 }

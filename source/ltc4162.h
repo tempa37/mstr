@@ -12,6 +12,11 @@
 #define LPI2C1_PERIPHERAL   LPI2C1
 #define LPI2C1_CLOCK_FREQ   60000000UL
 
+#define LTC4162_TEMP_CHARGE_OFF     (60.0)
+#define LTC4162_TEMP_CHARGE_ON      (50.0)
+
+#define LTC4162_ERROR_MAX           10
+
 #define DELAY_MS(x)         (vTaskDelay(pdMS_TO_TICKS(x)))
 
 typedef struct ltc_data_struct {
@@ -26,7 +31,20 @@ typedef struct ltc_data_struct {
     uint16_t die_temp;
     uint16_t thermistor_voltage;
     uint16_t chem_cells;
+    uint16_t config_bits;
 } ltc_data_t;
+
+typedef struct ltc_error_struct {
+    uint32_t local_cnt;
+    uint32_t glob_cnt;
+    uint8_t glob_stat;
+} ltc_error_t;
+
+typedef enum ltc_status_enum {
+    LTC4162_STAT_CHECK,
+    LTC4162_STAT_CONFIG,
+    LTC4162_STAT_DATA
+} ltc_status_t;
 
 extern ltc_data_t ltc_data;
 
