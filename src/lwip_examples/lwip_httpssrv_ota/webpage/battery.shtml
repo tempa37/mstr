@@ -67,6 +67,10 @@
             <td class="tbl"><span style="font-weight:bold">Ток АКБ</span></td>
             <td align="center"><span id="ibat">2.0 А</span></td>
         </tr>
+        <tr>
+            <td class="tbl"><span style="font-weight:bold">Емкость АКБ</span></td>
+            <td align="center"><span id="cap">24000.0 mA*h</span></td>
+        </tr>
     </table>
 
     <script type="text/javascript">
@@ -121,6 +125,8 @@
                     doc.textContent = bstat[getBit(status[id], 8)];
                 else if (id == "chem_cells")
                     doc.textContent = status[id] & 0x0F;
+                else if (id == "cap")
+                    doc.textContent = status[id] + ' mА*h';
                 else
                     doc.textContent = status[id];
             })

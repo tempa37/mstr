@@ -1056,7 +1056,7 @@ void LPI2C_MasterTransferCreateHandle(LPI2C_Type *base,
  */
 static status_t LPI2C_RunTransferStateMachine(LPI2C_Type *base, lpi2c_master_handle_t *handle, bool *isDone)
 {
-    uint32_t status, flag;
+    uint32_t status;
     status_t result = kStatus_Success;
     lpi2c_master_transfer_t *xfer;
     size_t txCount;
@@ -1064,12 +1064,13 @@ static status_t LPI2C_RunTransferStateMachine(LPI2C_Type *base, lpi2c_master_han
     size_t txFifoSize   = (size_t)FSL_FEATURE_LPI2C_FIFO_SIZEn(base);
     bool state_complete = false;
     uint16_t sendval;
+    static uint8_t cmd_state = 0, data_state = 0, stop_state = 0, complete_state = 0;
 
     /* Set default isDone return value. */
     *isDone = false;
 
     /* Check for errors. */
-    flag = status = LPI2C_MasterGetStatusFlags(base);
+    status = LPI2C_MasterGetStatusFlags(base);
 
     /* Get fifo counts. */
     LPI2C_MasterGetFifoCounts(base, &rxCount, &txCount);
@@ -1093,11 +1094,6 @@ static status_t LPI2C_RunTransferStateMachine(LPI2C_Type *base, lpi2c_master_han
     }
 
     result = LPI2C_MasterCheckAndClearError(base, status);
-    if (kStatus_Success == result)
-    {
-        if (!(flag & 0x3))
-            return kStatus_LPI2C_Timeout;
-    }
 
     if (kStatus_Success == result)
     {
@@ -1110,6 +1106,11 @@ static status_t LPI2C_RunTransferStateMachine(LPI2C_Type *base, lpi2c_master_han
             switch (handle->state)
             {
                 case (uint8_t)kSendCommandState:
+                    if (cmd_state++ > 10)
+                        return kStatus_LPI2C_Timeout;
+                    data_state = 0;
+                    stop_state = 0;
+                    complete_state = 0;
                     /* Make sure there is room in the tx fifo for the next command. */
                     if (0U == txCount--)
                     {
@@ -1190,6 +1191,12 @@ static status_t LPI2C_RunTransferStateMachine(LPI2C_Type *base, lpi2c_master_han
                     break;
 
                 case (uint8_t)kTransferDataState:
+                    if (data_state++ > 10)
+                        return kStatus_LPI2C_Timeout;
+                    cmd_state = 0;
+                    stop_state = 0;
+                    complete_state = 0;
+
                     if (xfer->direction == kLPI2C_Write)
                     {
                         /* Make sure there is room in the tx fifo. */
@@ -1228,6 +1235,11 @@ static status_t LPI2C_RunTransferStateMachine(LPI2C_Type *base, lpi2c_master_han
                     break;
 
                 case (uint8_t)kStopState:
+                    if (stop_state++ > 10)
+                        return kStatus_LPI2C_Timeout;
+                    cmd_state = 0;
+                    data_state = 0;
+                    complete_state = 0;
                     /* Only issue a stop transition if the caller requested it. */
                     if ((xfer->flags & (uint32_t)kLPI2C_TransferNoStopFlag) == 0U)
                     {
@@ -1253,6 +1265,12 @@ static status_t LPI2C_RunTransferStateMachine(LPI2C_Type *base, lpi2c_master_han
                     break;
 
                 case (uint8_t)kWaitForCompletionState:
+                    if (complete_state++ > 10)
+                        return kStatus_LPI2C_Timeout;
+                    cmd_state = 0;
+                    data_state = 0;
+                    stop_state = 0;
+
                     if ((xfer->flags & (uint32_t)kLPI2C_TransferNoStopFlag) == 0U)
                     {
                         /* We stay in this state until the stop state is detected. */

@@ -282,10 +282,10 @@ static int ssi_gateway_settings(HTTPSRV_SSI_PARAM_STRUCT *param)
 static int ssi_ltc4162_status(HTTPSRV_SSI_PARAM_STRUCT *param)
 {
     char buf[512];
-    ltc_data_t ltc_temp;
+    ltc_struct_t ltc_temp;
 
     ReaderLock(ltc4162_lock);
-    ltc_temp = ltc_data;
+    ltc_temp = ltc;
     ReaderUnlock(ltc4162_lock);
 
     memset(buf, 0, sizeof(buf));
@@ -293,17 +293,18 @@ static int ssi_ltc4162_status(HTTPSRV_SSI_PARAM_STRUCT *param)
             "\"system_status\":%u,\"vbat\":%.2f,\"vin\":%.2f,"
             "\"vout\":%.2f,\"ibat\":%.2f,\"iin\":%.2f,"
             "\"die_temp\":%.2f,\"thermistor_voltage\":%.2f,"
-            "\"chem_cells\":%u,\"config_bits\":%u",
-            ltc_temp.charger_state, ltc_temp.charge_status,
-            ltc_temp.system_status,
-            LTC4162_VBAT_FORMAT_I2R(ltc_temp.vbat),
-            LTC4162_VIN_FORMAT_I2R(ltc_temp.vin),
-            LTC4162_VOUT_FORMAT_I2R(ltc_temp.vout),
-            LTC4162_IBAT_FORMAT_I2R(ltc_temp.ibat),
-            LTC4162_IIN_FORMAT_I2R(ltc_temp.iin),
-            LTC4162_DIE_TEMP_FORMAT_I2R(ltc_temp.die_temp),
-            LTC4162_NTCS0402E3103FLT_I2R(ltc_temp.thermistor_voltage),
-            ltc_temp.chem_cells, ltc_temp.config_bits);
+            "\"chem_cells\":%u,\"config_bits\":%u,\"cap\":%.1f",
+            ltc_temp.data.charger_state, ltc_temp.data.charge_status,
+            ltc_temp.data.system_status,
+            LTC4162_VBAT_FORMAT_I2R(ltc_temp.data.vbat),
+            LTC4162_VIN_FORMAT_I2R(ltc_temp.data.vin),
+            LTC4162_VOUT_FORMAT_I2R(ltc_temp.data.vout),
+            LTC4162_IBAT_FORMAT_I2R(ltc_temp.data.ibat),
+            LTC4162_IIN_FORMAT_I2R(ltc_temp.data.iin),
+            LTC4162_DIE_TEMP_FORMAT_I2R(ltc_temp.data.die_temp),
+            LTC4162_NTCS0402E3103FLT_I2R(ltc_temp.data.thermistor_voltage),
+            ltc_temp.data.chem_cells, ltc_temp.data.config_bits,
+            ltc_temp.charge.capacity);
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);

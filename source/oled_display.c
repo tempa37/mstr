@@ -413,12 +413,13 @@ static void oled_display_set_charge_val(bool charge, uint8_t value)
     sprintf(buffer, "%u%%", value);
     Paint_DrawString_EN(80, 8, buffer, &Courier16R, BLACK, WHITE);
 
+    if (value == 100)
+        Paint_DrawString_EN(36, 28, "заряжено", &Courier12R, BLACK, WHITE);
+
     if (charge)
     {
         color = GREEN;
-        if (value == 100)
-            Paint_DrawString_EN(36, 28, "заряжено", &Courier12R, BLACK, WHITE);
-        else
+        if ((value > 0) && (value < 100))
             Paint_DrawString_EN(22, 28, "идёт зарядка", &Courier12R, BLACK, WHITE);
     }
     else
@@ -533,36 +534,34 @@ static void oled_display_set_screen_init(uint8_t *image)
 
 static void oled_display_set_screen_changes(void)
 {
-    ltc_data_t ltc_temp;
-    bool battery = true;
-    bool charge = true;
+    ltc_struct_t ltc_temp;
     bool rs[2];
-    uint8_t percent = 30;
     float voltage, current;
 
     ReaderLock(ltc4162_lock);
-    ltc_temp = ltc_data;
+    ltc_temp = ltc;
     ReaderUnlock(ltc4162_lock);
 
-    if (LTC4162_VIN_FORMAT_I2R(ltc_temp.vin) > 20.0)
-        battery = false;
+    voltage = LTC4162_VIN_FORMAT_I2R(ltc_temp.data.vin);
+    current = LTC4162_IIN_FORMAT_I2R(ltc_temp.data.iin);
 
-    if (ltc_temp.charge_status == 0)
-        charge = false;
+    rs[0] = (GPIO_PinRead(GPIO2, 30U) == 0) ? true : false;
+    rs[1] = (GPIO_PinRead(GPIO1, 15U) == 0) ? true : false;
 
-    voltage = LTC4162_VIN_FORMAT_I2R(ltc_temp.vin);
-    current = LTC4162_IIN_FORMAT_I2R(ltc_temp.iin);
+    oled_display_set_sys_error(ltc_temp.error.error);
+    if (!ltc_temp.error.error)
+    {
+        oled_display_set_input_type(!ltc_temp.charge.power);
+        oled_display_set_batt_error(!ltc_temp.charge.battery);
+        if (ltc_temp.charge.battery)
+        {
+            oled_display_set_charge_val(ltc_temp.charge.charge, ltc_temp.charge.percent);
+        }
+    }
 
-    rs[0] = (GPIO_PinRead(GPIO1, 15U) == 0) ? true : false;
-    rs[1] = (GPIO_PinRead(GPIO2, 30U) == 0) ? true : false;
-
-    oled_display_set_charge_val(charge, percent);
-    oled_display_set_input_type(battery);
     oled_display_set_params(voltage, current);
     oled_display_set_calibr(false);
     oled_display_set_rs485(rs[0], rs[1]);
-    //oled_display_set_batt_error();
-    //oled_display_set_sys_error();
 }
 
 void oled_display_routine(void)

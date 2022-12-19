@@ -100,7 +100,7 @@
  */
 /*! @name Constants used in real/integer conversion macros below */
 #define LTC4162_RSNSI 0.010
-#define LTC4162_RSNSB 0.010
+#define LTC4162_RSNSB 0.020
 #define LTC4162_RNTCBIAS 10000.0
 #define LTC4162_RNTCSER 0.0
 #define LTC4162_VINDIV 30.0

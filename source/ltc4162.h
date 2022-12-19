@@ -15,7 +15,12 @@
 #define LTC4162_TEMP_CHARGE_OFF     (60.0)
 #define LTC4162_TEMP_CHARGE_ON      (50.0)
 
+#define LTC4162_IBAT_CHARGE_FULL    (0.2)
+
 #define LTC4162_ERROR_MAX           10
+#define LTC4162_I2C_TRY_MAX         5
+
+#define LTC4162_DEF_CAPACITY        (24000.0)
 
 #define DELAY_MS(x)         (vTaskDelay(pdMS_TO_TICKS(x)))
 
@@ -37,16 +42,32 @@ typedef struct ltc_data_struct {
 typedef struct ltc_error_struct {
     uint32_t local_cnt;
     uint32_t glob_cnt;
-    uint8_t glob_stat;
+    bool error;
 } ltc_error_t;
+
+typedef struct ltc_charge_struct {
+    float capacity;
+    uint8_t percent;
+    bool charge;
+    bool is_full;
+    bool battery;
+    bool power;
+} ltc_charge_t;
+
+typedef struct ltc_struct {
+    ltc_data_t data;
+    ltc_error_t error;
+    ltc_charge_t charge;
+} ltc_struct_t;
 
 typedef enum ltc_status_enum {
     LTC4162_STAT_CHECK,
     LTC4162_STAT_CONFIG,
-    LTC4162_STAT_DATA
+    LTC4162_STAT_DATA,
+    LTC4162_STAT_PROC
 } ltc_status_t;
 
-extern ltc_data_t ltc_data;
+extern ltc_struct_t ltc;
 
 void ltc4162_init(void);
 void ltc4162_routine(void);
