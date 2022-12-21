@@ -50,6 +50,7 @@
 #include "tcp_server.h"
 #include "ltc4162.h"
 #include "read_write_lock.h"
+#include "adc_channel.h"
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
@@ -83,6 +84,7 @@ static int cgi_rs485_settings(HTTPSRV_CGI_REQ_STRUCT *param);
 static int cgi_gateway_settings(HTTPSRV_CGI_REQ_STRUCT *param);
 static int cgi_network_settings(HTTPSRV_CGI_REQ_STRUCT *param);
 static int cgi_restart(HTTPSRV_CGI_REQ_STRUCT *param);
+static int cgi_calibr(HTTPSRV_CGI_REQ_STRUCT *param);
 
 static int ssi_ota_status(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_disabled_input(HTTPSRV_SSI_PARAM_STRUCT *param);
@@ -127,6 +129,7 @@ const HTTPSRV_CGI_LINK_STRUCT cgi_lnk_tbl[] = {
     {"gateway", cgi_gateway_settings},
     {"network", cgi_network_settings},
     {"restart", cgi_restart},
+    {"calibr", cgi_calibr},
     {0, 0} // DO NOT REMOVE - last item - end of table
 };
 
@@ -143,6 +146,7 @@ const HTTPSRV_SSI_LINK_STRUCT ssi_lnk_tbl[] = {
 
 volatile uint64_t global_tick_counter;
 ReadWriteLock_t *ltc4162_lock;
+ReadWriteLock_t *adc_lock;
 
 /*******************************************************************************
  * Code
@@ -207,19 +211,37 @@ static int ssi_disabled_input(HTTPSRV_SSI_PARAM_STRUCT *param)
 /* Server Side Include callback for main page status. */
 static int ssi_main_status(HTTPSRV_SSI_PARAM_STRUCT *param)
 {
-    char buf[256];
+    char buf[512];
+    ltc_struct_t ltc_temp;
+    adc_data_t adc_temp;
+    bool rs[2];
 
     uint64_t uptime = global_tick_counter / 1000;
+
+    ReaderLock(ltc4162_lock);
+    ltc_temp = ltc;
+    ReaderUnlock(ltc4162_lock);
+
+    ReaderLock(adc_lock);
+    adc_temp = adc_data;
+    ReaderUnlock(adc_lock);
+
+    rs[0] = (GPIO_PinRead(GPIO2, 30U) == 0) ? true : false;
+    rs[1] = (GPIO_PinRead(GPIO1, 15U) == 0) ? true : false;
 
     memset(buf, 0, sizeof(buf));
     sprintf(buf, "\"name\":\"%s\",\"ip\":\"%s\",\"mask\":\"%s\","
             "\"gtw\":\"%s\",\"mac\":\"%s\",\"sw\":\"%s\","
-            "\"hw\":\"%s\",\"sn\":\"%s\",\"uptime\":%llu",
+            "\"hw\":\"%s\",\"sn\":\"%s\",\"uptime\":%llu,"
+            "\"chlev\":%u,\"volt\":%.2f,\"curr\":%.2f,"
+            "\"rs1\":%u,\"rs2\":%u,\"ltc\":%u",
             DEVICE_NAME, settings.network.ip_addr,
             settings.network.ip_mask, settings.network.ip_gtw,
             settings.network.mac, SOFTWARE_VER,
             settings.info.hw_ver, settings.info.sn,
-            uptime);
+            uptime, ltc_temp.charge.percent,
+            adc_temp.voltage, adc_temp.current, rs[0], rs[1],
+            !ltc_temp.error.error);
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
@@ -293,7 +315,8 @@ static int ssi_ltc4162_status(HTTPSRV_SSI_PARAM_STRUCT *param)
             "\"system_status\":%u,\"vbat\":%.2f,\"vin\":%.2f,"
             "\"vout\":%.2f,\"ibat\":%.2f,\"iin\":%.2f,"
             "\"die_temp\":%.2f,\"thermistor_voltage\":%.2f,"
-            "\"chem_cells\":%u,\"config_bits\":%u,\"cap\":%.1f",
+            "\"chem_cells\":%u,\"config_bits\":%u,\"cap\":%.1f,"
+            "\"calibr\":[%u,%.2f]",
             ltc_temp.data.charger_state, ltc_temp.data.charge_status,
             ltc_temp.data.system_status,
             LTC4162_VBAT_FORMAT_I2R(ltc_temp.data.vbat),
@@ -304,7 +327,7 @@ static int ssi_ltc4162_status(HTTPSRV_SSI_PARAM_STRUCT *param)
             LTC4162_DIE_TEMP_FORMAT_I2R(ltc_temp.data.die_temp),
             LTC4162_NTCS0402E3103FLT_I2R(ltc_temp.data.thermistor_voltage),
             ltc_temp.data.chem_cells, ltc_temp.data.config_bits,
-            ltc_temp.charge.capacity);
+            ltc_temp.charge.capacity, calibr.is_active, calibr.capacity);
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
@@ -1204,6 +1227,53 @@ static int cgi_restart(HTTPSRV_CGI_REQ_STRUCT *param)
     return (response.content_length);
 }
 
+/* Common Gateway Interface callback for Capacity Calibration. */
+static int cgi_calibr(HTTPSRV_CGI_REQ_STRUCT *param)
+{
+    HTTPSRV_CGI_RES_STRUCT response = {0};
+    response.ses_handle             = param->ses_handle;
+    response.status_code            = HTTPSRV_CODE_OK;
+
+    if (param->request_method == HTTPSRV_REQ_POST)
+    {
+        uint32_t length = 0;
+        uint32_t read;
+        char buffer[CGI_DATA_LENGTH_MAX] = {0};
+        char cgi_data[MIN_BUF_SIZE * 2];
+
+        length = param->content_length;
+        read = HTTPSRV_cgi_read(param->ses_handle, buffer, (length > sizeof(buffer)) ? sizeof(buffer) : length);
+
+        if (read > 0)
+        {
+            if (strncmp(buffer, "calibr", 6) == 0)
+            {
+                calibr.capacity = LTC4162_DEF_CAPACITY;
+                calibr.is_active = true;
+                settings_calibr_save(&calibr);
+            }
+        }
+
+        /* Write the response using chunked transmission coding. */
+        response.content_type = HTTPSRV_CONTENT_TYPE_HTML;
+        /* Set content length to -1 to indicate unknown content length. */
+        response.content_length = -1;
+        response.data           = "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0 Transitional//EN\">";
+        response.data_length    = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data        = "<html><head><title>Success</title>";
+        response.data_length = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data        = "<meta http-equiv=\"refresh\" content=\"0; url=battery.shtml\"></head><body></body></html>";
+        response.data_length = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data_length = 0;
+        HTTPSRV_cgi_write(&response);
+    }
+
+    return (response.content_length);
+}
+
 static bool cgi_get_varval(char *src, char *var_name, char *dst, uint32_t length)
 {
     char *name;
@@ -1397,6 +1467,24 @@ static void ltc4162_thread(void *arg)
 }
 
 /*!
+ * @brief ADC channel function
+ */
+static void adc_channel_thread(void *arg)
+{
+    LWIP_UNUSED_ARG(arg);
+
+    adc_channel_init();
+
+    while (1)
+    {
+        adc_channel_routine();
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+
+    vTaskDelete(NULL);
+}
+
+/*!
  * @brief Main function.
  */
 int main(void)
@@ -1423,6 +1511,7 @@ int main(void)
     NVIC_SetPriority(DMA5_DMA21_IRQn, 8);
 
     NVIC_SetPriority(LPI2C1_IRQn, 7);
+    NVIC_SetPriority(ADC2_IRQn, 10);
 
     IOMUXC_EnableMode(IOMUXC_GPR, kIOMUXC_GPR_ENET1TxClkOutputDir, true);
 
@@ -1450,6 +1539,7 @@ int main(void)
     settings_init(&settings);
 
     ltc4162_lock = CreateReadWriteLockPreferWriter();
+    adc_lock = CreateReadWriteLockPreferWriter();
 
     PRINTF("Build " __DATE__ " " __TIME__ "\r\n");
     PRINTF("CPU clock frequency = %u Hz\r\n", CLOCK_GetCpuClkFreq());
@@ -1471,6 +1561,9 @@ int main(void)
         LWIP_ASSERT("main(): Task creation failed.", 0);
 
     if (sys_thread_new("ltc4162", ltc4162_thread, NULL, LTC4162_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
+        LWIP_ASSERT("main(): Task creation failed.", 0);
+
+    if (sys_thread_new("adc_channel", adc_channel_thread, NULL, ADC_CHANNEL_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
         LWIP_ASSERT("main(): Task creation failed.", 0);
 
     /* run RTOS */

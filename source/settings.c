@@ -10,8 +10,10 @@
 #include "mflash_drv.h"
 #include "settings.h"
 #include "serial.h"
+#include "ltc4162.h"
 
 settings_t settings;
+calibr_t calibr;
 
 static const uint16_t crc16table[] = {
     0x0000, 0xC0C1, 0xC181, 0x0140, 0xC301, 0x03C0, 0x0280, 0xC241,
@@ -63,6 +65,11 @@ static uint16_t crc(char *data, uint16_t len)
 static uint16_t settings_crc_calc(settings_t *settings)
 {
     return crc((char *)settings, sizeof(settings_t));
+}
+
+static uint16_t settings_crc_calibr(calibr_t *calibr)
+{
+    return crc((char *)calibr, sizeof(calibr_t));
 }
 
 static int32_t flash_read(uint32_t addr, uint32_t *buffer, uint32_t len)
@@ -133,6 +140,35 @@ static status_t settings_read_config(settings_t *settings)
     return status;
 }
 
+static status_t settings_read_calibr(calibr_t *calibr)
+{
+    status_t status;
+    uint32_t addr;
+    uint32_t len;
+    uint16_t crc;
+
+    uint32_t buf[MFLASH_PAGE_SIZE / 4];
+    uint16_t *crc_p = (uint16_t *)((uint8_t *)buf + MFLASH_PAGE_SIZE - sizeof(uint16_t));
+    calibr_t *calibr_p = (calibr_t *)((uint8_t *)buf);
+
+    len = sizeof(calibr_t);
+    if (len > MFLASH_PAGE_SIZE)
+        return kStatus_InvalidArgument;
+
+    addr = FLASH_AREA_CALIBR_ADDR;
+    status = flash_read(addr, buf, MFLASH_PAGE_SIZE);
+    if (status != kStatus_Success)
+        return status;
+
+    crc = settings_crc_calibr(calibr_p);
+    if (crc != *crc_p)
+        return kStatus_Fail;
+
+    memcpy(calibr, buf, sizeof(calibr_t));
+
+    return status;
+}
+
 static status_t settings_write_config(settings_t *settings)
 {
     status_t status;
@@ -151,6 +187,36 @@ static status_t settings_write_config(settings_t *settings)
     memset(buf, 0xFF, MFLASH_PAGE_SIZE);
     memcpy(buf, settings, sizeof(settings_t));
     *crc_p = settings_crc_calc(settings);
+
+    status = mflash_drv_sector_erase(addr);
+    if (status != kStatus_Success)
+        return status;
+
+    status = mflash_drv_page_program(addr, buf);
+    if (status != kStatus_Success)
+        return status;
+
+    return status;
+}
+
+static status_t settings_write_calibr(calibr_t *calibr)
+{
+    status_t status;
+    uint32_t addr;
+    uint32_t len;
+
+    uint32_t buf[MFLASH_PAGE_SIZE / 4];
+    uint16_t *crc_p = (uint16_t *)((uint8_t *)buf + MFLASH_PAGE_SIZE - sizeof(uint16_t));
+
+    len = sizeof(calibr_t);
+    if (len > MFLASH_PAGE_SIZE)
+        return kStatus_InvalidArgument;
+
+    addr = FLASH_AREA_CALIBR_ADDR;
+
+    memset(buf, 0xFF, MFLASH_PAGE_SIZE);
+    memcpy(buf, calibr, sizeof(calibr_t));
+    *crc_p = settings_crc_calibr(calibr);
 
     status = mflash_drv_sector_erase(addr);
     if (status != kStatus_Success)
@@ -198,10 +264,30 @@ static void settings_set_default(settings_t *settings)
     settings->gateway[RS2].id = 1;
 }
 
+static void settings_calibr_default(calibr_t *calibr)
+{
+    memset(calibr, 0, sizeof(calibr_t));
+
+    calibr->capacity = LTC4162_DEF_CAPACITY;
+    calibr->is_active = false;
+}
+
+static void settings_calibr_init(calibr_t *calibr)
+{
+    status_t status;
+
+    status = settings_read_calibr(calibr);
+    if (status != kStatus_Success)
+    {
+        settings_calibr_default(calibr);
+    }
+}
+
 int settings_init(settings_t *settings)
 {
     status_t status;
 
+    settings_calibr_init(&calibr);
     status = settings_read_config(settings);
     if (status != kStatus_Success)
     {
@@ -217,6 +303,17 @@ int settings_save(settings_t *settings)
     status_t status;
 
     status = settings_write_config(settings);
+    if (status != kStatus_Success)
+        return -1;
+
+    return 0;
+}
+
+int settings_calibr_save(calibr_t *calibr)
+{
+    status_t status;
+
+    status = settings_write_calibr(calibr);
     if (status != kStatus_Success)
         return -1;
 

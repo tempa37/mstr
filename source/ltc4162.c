@@ -15,6 +15,7 @@
 #include "fsl_lpi2c_freertos.h"
 #include "ltc4162.h"
 #include "read_write_lock.h"
+#include "settings.h"
 
 lpi2c_rtos_handle_t master_rtos_handle;
 ltc_struct_t ltc;
@@ -282,7 +283,7 @@ static uint32_t ltc4162_get_interval(void)
     uint64_t curr_time;
 
     curr_time = global_tick_counter;
-    if (prev_time == 0)
+    if ((prev_time == 0) || ((curr_time - prev_time) > 1000))
         interval = 0;
     else
         interval = (uint32_t)(curr_time - prev_time);
@@ -300,12 +301,12 @@ static void ltc4162_calc_charge_level(ltc_struct_t *ltc)
     interval = ltc4162_get_interval();
 
     ltc->charge.capacity += ((ibat * interval) / 3600.0);
-    if (ltc->charge.capacity > LTC4162_DEF_CAPACITY)
-        ltc->charge.capacity = LTC4162_DEF_CAPACITY;
+    if (ltc->charge.capacity > calibr.capacity)
+        ltc->charge.capacity = calibr.capacity;
     else if (ltc->charge.capacity < 0)
         ltc->charge.capacity = 0;
 
-    ltc->charge.percent = (uint8_t)((ltc->charge.capacity / LTC4162_DEF_CAPACITY) * 100);
+    ltc->charge.percent = (uint8_t)((ltc->charge.capacity / calibr.capacity) * 100);
 }
 
 static void ltc4162_get_charger_state(ltc_struct_t *ltc)
@@ -322,7 +323,6 @@ static void ltc4162_get_charger_state(ltc_struct_t *ltc)
         break;
     case LTC4162_CHARGER_STATE_ENUM_C_OVER_X_TERM:
         ltc->charge.is_full = true;
-        ltc->charge.capacity = LTC4162_DEF_CAPACITY;
         break;
     case LTC4162_CHARGER_STATE_ENUM_CC_CV_CHARGE:
         ltc->charge.charge = true;
@@ -338,7 +338,7 @@ static void ltc4162_get_charger_state(ltc_struct_t *ltc)
 
 static uint8_t ltc4162_vbat_to_cap(ltc_struct_t *ltc)
 {
-    uint8_t percent;
+    uint8_t percent = 0;
     float vbat;
 
     vbat = LTC4162_VBAT_FORMAT_I2R(ltc->data.vbat);
@@ -389,12 +389,27 @@ static uint8_t ltc4162_vbat_to_cap(ltc_struct_t *ltc)
 
 static int ltc4162_process(ltc_struct_t *ltc)
 {
+    static bool cflag = false;
+
     if (ltc->charge.capacity == 0.0)
     {
-        ltc->charge.capacity = (float)(LTC4162_DEF_CAPACITY * ltc4162_vbat_to_cap(ltc) / 100.0);
+        if (calibr.is_active)
+            ltc->charge.capacity = 0.1;
+        else
+            ltc->charge.capacity = (float)(calibr.capacity * ltc4162_vbat_to_cap(ltc) / 100.0);
     }
+
     ltc4162_get_charger_state(ltc);
     ltc4162_calc_charge_level(ltc);
+    ltc4162_validate_temperature(ltc);
+
+    if (ltc->charge.is_full && calibr.is_active && !cflag)
+    {
+        cflag = true;
+        calibr.is_active = false;
+        calibr.capacity = ltc->charge.capacity;
+        settings_calibr_save(&calibr);
+    }
 
     return 0;
 }

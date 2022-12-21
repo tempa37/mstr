@@ -69,9 +69,13 @@
         </tr>
         <tr>
             <td class="tbl"><span style="font-weight:bold">Емкость АКБ</span></td>
-            <td align="center"><span id="cap">24000.0 mA*h</span></td>
+            <td align="center"><span id="cap">24000.0 mAh</span></td>
         </tr>
     </table>
+    <br>
+    <form name="submit" action="calibr.cgi" method="post">
+        <input type="submit" name="calibr" value="Калибровать"></input>
+    </form>
 
     <script type="text/javascript">
         const charger_state = {
@@ -126,7 +130,9 @@
                 else if (id == "chem_cells")
                     doc.textContent = status[id] & 0x0F;
                 else if (id == "cap")
-                    doc.textContent = status[id] + ' mА*h';
+                    doc.textContent = status[id] + ' mАh';
+                else if (id == "calibr")
+                    return;
                 else
                     doc.textContent = status[id];
             })

@@ -515,10 +515,10 @@ const adc_config_t ADC2_config = {
   .enableContinuousConversion = false,
   .enableHighSpeed = false,
   .enableLowPower = false,
-  .enableLongSample = false,
+  .enableLongSample = true,
   .enableAsynchronousClockOutput = true,
   .referenceVoltageSource = kADC_ReferenceVoltageSourceAlt0,
-  .samplePeriodMode = kADC_SamplePeriodShort2Clocks,
+  .samplePeriodMode = kADC_SamplePeriodLong24Clcoks,
   .clockSource = kADC_ClockSourceAD,
   .clockDriver = kADC_ClockDriver2,
   .resolution = kADC_Resolution12Bit
@@ -537,7 +537,7 @@ static void ADC2_init(void) {
   /* Initialize ADC2 peripheral. */
   ADC_Init(ADC2_PERIPHERAL, &ADC2_config);
   /* Configure ADC2 peripheral to average 8 conversions in one measurement. */
-  ADC_SetHardwareAverageConfig(ADC2_PERIPHERAL, kADC_HardwareAverageCount8);
+  ADC_SetHardwareAverageConfig(ADC2_PERIPHERAL, kADC_HardwareAverageCount32);
   /* Perform ADC2 auto calibration. */
   ADC_DoAutoCalibration(ADC2_PERIPHERAL);
   /* Enable interrupt ADC2_IRQn request in the NVIC. */
