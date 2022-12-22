@@ -19,6 +19,7 @@
 
 #define LTC4162_ERROR_MAX           10
 #define LTC4162_I2C_TRY_MAX         5
+#define LTC4162_TIMES_ASEC          10
 
 #define LTC4162_DEF_CAPACITY        (24000.0)
 

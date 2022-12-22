@@ -77,5 +77,6 @@ extern calibr_t calibr;
 int settings_init(settings_t *settings);
 int settings_save(settings_t *settings);
 int settings_calibr_save(calibr_t *calibr);
+int settings_reset(void);
 
 #endif /* _SETTINGS_H_ */

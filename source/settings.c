@@ -319,3 +319,17 @@ int settings_calibr_save(calibr_t *calibr)
 
     return 0;
 }
+
+int settings_reset(void)
+{
+    status_t status;
+    uint32_t addr;
+
+    addr = FLASH_AREA_SETTINGS_ADDR;
+
+    status = mflash_drv_sector_erase(addr);
+    if (status != kStatus_Success)
+        return status;
+
+    return status;
+}

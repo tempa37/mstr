@@ -597,14 +597,14 @@ void ltc4162_routine(void)
             ltc = ltc_temp;
             WriterUnlock(ltc4162_lock);
 
-            if (timer_check > 10)
+            if (timer_check > LTC4162_TIMES_ASEC)
             {
                 ltc_stat = LTC4162_STAT_CHECK;
             }
             else
             {
                 ltc_stat = LTC4162_STAT_DATA;
-                DELAY_MS(100);
+                DELAY_MS(1000 / LTC4162_TIMES_ASEC);
             }
             timer_check++;
             break;

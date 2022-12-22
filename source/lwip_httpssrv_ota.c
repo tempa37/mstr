@@ -1192,7 +1192,12 @@ static int cgi_restart(HTTPSRV_CGI_REQ_STRUCT *param)
             }
             else if (strncmp(buffer, "reset", 5) == 0)
             {
-                PRINTF("reset\r\n");
+                settings_reset();
+                reboot = true;
+            }
+            else if (strncmp(buffer, "wifi", 4) == 0)
+            {
+                PRINTF("Wi-Fi reset\r\n");
             }
 
             if (reboot)
@@ -1484,6 +1489,69 @@ static void adc_channel_thread(void *arg)
     vTaskDelete(NULL);
 }
 
+static void reset_routine(uint64_t curr_time)
+{
+    static uint64_t reset_prev_time = 0;
+    static bool reset_flag = false;
+    uint32_t reset_button;
+
+    reset_button = GPIO_PinRead(GPIO2, 2U);
+    if (!reset_button)
+    {
+        if (!reset_flag)
+        {
+            reset_flag = true;
+            reset_prev_time = curr_time;
+        }
+        if ((reset_prev_time != 0) && ((curr_time - reset_prev_time) > 5000))
+        {
+            settings_reset();
+            NVIC_SystemReset();
+        }
+    }
+    else
+    {
+        reset_prev_time = 0;
+        reset_flag = false;
+    }
+}
+
+static void watchdog_routine(void)
+{
+    GPIO_PortToggle(GPIO2, (1UL << 15U));
+}
+
+static void led_routine(void)
+{
+    static uint8_t led_counter = 0;
+
+    if (led_counter++ >= 5)
+    {
+        led_counter = 0;
+        GPIO_PortToggle(GPIO1, (1UL << 9U));
+    }
+}
+
+/*!
+ * @brief service function
+ */
+static void service_thread(void *arg)
+{
+    LWIP_UNUSED_ARG(arg);
+    uint64_t curr_time;
+
+    while (1)
+    {
+        curr_time = global_tick_counter;
+        reset_routine(curr_time);
+        watchdog_routine();
+        led_routine();
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+
+    vTaskDelete(NULL);
+}
+
 /*!
  * @brief Main function.
  */
@@ -1564,6 +1632,9 @@ int main(void)
         LWIP_ASSERT("main(): Task creation failed.", 0);
 
     if (sys_thread_new("adc_channel", adc_channel_thread, NULL, ADC_CHANNEL_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
+        LWIP_ASSERT("main(): Task creation failed.", 0);
+
+    if (sys_thread_new("service", service_thread, NULL, 256, DEFAULT_THREAD_PRIO) == NULL)
         LWIP_ASSERT("main(): Task creation failed.", 0);
 
     /* run RTOS */

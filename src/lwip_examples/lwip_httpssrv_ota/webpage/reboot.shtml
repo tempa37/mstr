@@ -10,9 +10,36 @@
 <body>
     <h2>Перезагрузка</h2>
     <form name="submit" action="restart.cgi" method="post">
-        <input type="submit" name="save" value="Сохранить/Перезагрузить"></input>
-        <input type="submit" name="reboot" value="Перезагрузить"></input>
-        <input type="submit" name="reset" value="Сброс Hi-Link"></input>
+        <input type="submit" name="save" value="Сохранить/Перезагрузить" onclick="save_click(event)"></input>
+        <input type="submit" name="reboot" value="Перезагрузить" onclick="reboot_click(event)"></input>
+        <input type="submit" name="reset" value="Сброс настроек" onclick="reset_click(event)"></input>
+        <input type="submit" name="wifi" value="Сброс Wi-Fi" onclick="wifi_click(event)"></input>
     </form>
+    <script type="text/javascript">
+        function save_click(e)
+        {
+            if (!confirm('Подтвердите выбранное действие: Сохранить/Перезагрузить')) {
+                e.preventDefault();
+            }
+        }
+        function reboot_click(e)
+        {
+            if (!confirm('Подтвердите выбранное действие: Перезагрузить')) {
+                e.preventDefault();
+            }
+        }
+        function reset_click(e)
+        {
+            if (!confirm('Подтвердите выбранное действие: Сброс настроек')) {
+                e.preventDefault();
+            }
+        }
+        function wifi_click(e)
+        {
+            if (!confirm('Подтвердите выбранное действие: Сброс Wi-Fi')) {
+                e.preventDefault();
+            }
+        }
+    </script>
 </body>
 </html>
