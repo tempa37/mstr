@@ -62,7 +62,15 @@
             <td align="center"><span id="ltc">есть</span></td>
         </tr>
         <tr>
-            <td class="tbl" width="50%"><span style="font-weight:bold">Уровень заряда</span></td>
+            <td class="tbl"><span style="font-weight:bold">Режим питания</span></td>
+            <td align="center"><span id="pwr">Входная сеть</span></td>
+        </tr>
+        <tr>
+            <td class="tbl"><span style="font-weight:bold">Режим заряда</span></td>
+            <td align="center"><span id="chg">Заряжено</span></td>
+        </tr>
+        <tr>
+            <td class="tbl"><span style="font-weight:bold">Уровень заряда</span></td>
             <td align="center"><span id="chlev">50 %</span></td>
         </tr>
         <tr>
@@ -107,8 +115,10 @@
             return out;
         }
 
-        var pwr = ["нет", "есть"];
+        var rs = ["Нет", "Есть"];
         var colr = ["red", "green"];
+        var pwr = ["АКБ", "Входная сеть"];
+        var chg = ["Разряд", "Заряд", "Заряжено"];
 
         function window_onload() {
             var status = {
@@ -126,9 +136,13 @@
                 else if (id == "curr")
                     doc.textContent = status[id] + ' А';
                 else if (id == "rs1" || id == "rs2" || id == "ltc") {
-                    doc.textContent = pwr[status[id]];
+                    doc.textContent = rs[status[id]];
                     doc.style.color = colr[status[id]];
-                } else
+                } else if (id == "pwr")
+                    doc.textContent = pwr[status[id]];
+                else if (id == "chg")
+                    doc.textContent = chg[status[id]];
+                else
                     doc.textContent = status[id];
             })
         }

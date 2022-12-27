@@ -85,6 +85,7 @@ static int cgi_gateway_settings(HTTPSRV_CGI_REQ_STRUCT *param);
 static int cgi_network_settings(HTTPSRV_CGI_REQ_STRUCT *param);
 static int cgi_restart(HTTPSRV_CGI_REQ_STRUCT *param);
 static int cgi_calibr(HTTPSRV_CGI_REQ_STRUCT *param);
+static int cgi_serial_settings(HTTPSRV_CGI_REQ_STRUCT *param);
 
 static int ssi_ota_status(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_disabled_input(HTTPSRV_SSI_PARAM_STRUCT *param);
@@ -93,6 +94,7 @@ static int ssi_network_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_rs485_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_gateway_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_ltc4162_status(HTTPSRV_SSI_PARAM_STRUCT *param);
+static int ssi_serial_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
 
 static bool cgi_get_varval(char *src, char *var_name, char *dst, uint32_t length);
 static void cgi_urldecode(char *url);
@@ -110,6 +112,10 @@ static const HTTPSRV_AUTH_USER_STRUCT users[] = {
     {"admin", "pass"}, {NULL, NULL} /* Array terminator */
 };
 
+static const HTTPSRV_AUTH_USER_STRUCT extra[] = {
+    {"root", "root"}, {NULL, NULL} /* Array terminator */
+};
+
 /*
  * Authentication information.
  */
@@ -120,6 +126,7 @@ static const HTTPSRV_AUTH_REALM_STRUCT auth_realms[] = {
     {REALM_TEXT, "/network.shtml", HTTPSRV_AUTH_BASIC, users},
     {REALM_TEXT, "/ota.shtml", HTTPSRV_AUTH_BASIC, users},
     {REALM_TEXT, "/reboot.shtml", HTTPSRV_AUTH_BASIC, users},
+    {REALM_TEXT, "/serial.shtml", HTTPSRV_AUTH_BASIC, extra},
     {NULL, NULL, HTTPSRV_AUTH_INVALID, NULL} /* Array terminator */
 };
 
@@ -130,6 +137,7 @@ const HTTPSRV_CGI_LINK_STRUCT cgi_lnk_tbl[] = {
     {"network", cgi_network_settings},
     {"restart", cgi_restart},
     {"calibr", cgi_calibr},
+    {"serial", cgi_serial_settings},
     {0, 0} // DO NOT REMOVE - last item - end of table
 };
 
@@ -141,6 +149,7 @@ const HTTPSRV_SSI_LINK_STRUCT ssi_lnk_tbl[] = {
     {"rs485_settings", ssi_rs485_settings},
     {"gateway_settings", ssi_gateway_settings},
     {"ltc4162_status", ssi_ltc4162_status},
+    {"serial_settings", ssi_serial_settings},
     {0, 0} // DO NOT REMOVE - last item - end of table
 };
 
@@ -215,6 +224,7 @@ static int ssi_main_status(HTTPSRV_SSI_PARAM_STRUCT *param)
     ltc_struct_t ltc_temp;
     adc_data_t adc_temp;
     bool rs[2];
+    uint8_t pwr = 0, chg = 0;
 
     uint64_t uptime = global_tick_counter / 1000;
 
@@ -226,6 +236,15 @@ static int ssi_main_status(HTTPSRV_SSI_PARAM_STRUCT *param)
     adc_temp = adc_data;
     ReaderUnlock(adc_lock);
 
+    if (ltc_temp.charge.power)
+        pwr = 1;
+
+    if (ltc_temp.charge.is_full)
+        chg = 2;
+    else
+        if (ltc_temp.charge.charge)
+            chg = 1;
+
     rs[0] = (GPIO_PinRead(GPIO2, 30U) == 0) ? true : false;
     rs[1] = (GPIO_PinRead(GPIO1, 15U) == 0) ? true : false;
 
@@ -234,14 +253,15 @@ static int ssi_main_status(HTTPSRV_SSI_PARAM_STRUCT *param)
             "\"gtw\":\"%s\",\"mac\":\"%s\",\"sw\":\"%s\","
             "\"hw\":\"%s\",\"sn\":\"%s\",\"uptime\":%llu,"
             "\"chlev\":%u,\"volt\":%.2f,\"curr\":%.2f,"
-            "\"rs1\":%u,\"rs2\":%u,\"ltc\":%u",
+            "\"rs1\":%u,\"rs2\":%u,\"ltc\":%u,"
+            "\"pwr\":%u,\"chg\":%u",
             DEVICE_NAME, settings.network.ip_addr,
             settings.network.ip_mask, settings.network.ip_gtw,
             settings.network.mac, SOFTWARE_VER,
             settings.info.hw_ver, settings.info.sn,
             uptime, ltc_temp.charge.percent,
             adc_temp.voltage, adc_temp.current, rs[0], rs[1],
-            !ltc_temp.error.error);
+            !ltc_temp.error.error, pwr, chg);
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
@@ -328,6 +348,21 @@ static int ssi_ltc4162_status(HTTPSRV_SSI_PARAM_STRUCT *param)
             LTC4162_NTCS0402E3103FLT_I2R(ltc_temp.data.thermistor_voltage),
             ltc_temp.data.chem_cells, ltc_temp.data.config_bits,
             ltc_temp.charge.capacity, calibr.is_active, calibr.capacity);
+
+    HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
+    return (0);
+}
+
+/* Server Side Include callback for serial page settings. */
+static int ssi_serial_settings(HTTPSRV_SSI_PARAM_STRUCT *param)
+{
+    char buf[256];
+
+    memset(buf, 0, sizeof(buf));
+    sprintf(buf, "\"mac_0\":\"%02X\",\"mac_1\":\"%02X\","
+            "\"sn\":\"%s\",\"hw\":\"%s\"",
+            identity.mac[0], identity.mac[1],
+            settings.info.sn, settings.info.hw_ver);
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
@@ -1270,6 +1305,78 @@ static int cgi_calibr(HTTPSRV_CGI_REQ_STRUCT *param)
         response.data_length = strlen(response.data);
         HTTPSRV_cgi_write(&response);
         response.data        = "<meta http-equiv=\"refresh\" content=\"0; url=battery.shtml\"></head><body></body></html>";
+        response.data_length = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data_length = 0;
+        HTTPSRV_cgi_write(&response);
+    }
+
+    return (response.content_length);
+}
+
+/* Common Gateway Interface callback for Serial settings. */
+static int cgi_serial_settings(HTTPSRV_CGI_REQ_STRUCT *param)
+{
+    static TimerHandle_t serial_timer = NULL;
+
+    HTTPSRV_CGI_RES_STRUCT response = {0};
+    response.ses_handle             = param->ses_handle;
+    response.status_code            = HTTPSRV_CODE_OK;
+
+    if (param->request_method == HTTPSRV_REQ_POST)
+    {
+        uint32_t length = 0;
+        uint32_t read;
+        char buffer[CGI_DATA_LENGTH_MAX] = {0};
+        char cgi_data[MIN_BUF_SIZE * 2];
+
+        length = param->content_length;
+        read = HTTPSRV_cgi_read(param->ses_handle, buffer, (length > sizeof(buffer)) ? sizeof(buffer) : length);
+
+        if (read > 0)
+        {
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "mac_1", cgi_data, sizeof(cgi_data));
+            identity.mac[1] = strtoul(cgi_data, NULL, 16);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "mac_0", cgi_data, sizeof(cgi_data));
+            identity.mac[0] = strtoul(cgi_data, NULL, 16);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "sn", cgi_data, sizeof(cgi_data));
+            identity.sn = strtoul(cgi_data, NULL, 10);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "hw", cgi_data, sizeof(cgi_data));
+            char *tok = strtok(cgi_data, ".");
+            identity.hw[1] = strtoul(tok, NULL, 10);
+            tok = strtok(NULL, ".");
+            identity.hw[0] = strtoul(tok, NULL, 10);
+
+            settings_identity_settings(&identity, &settings);
+            settings_identity_save(&identity);
+
+            if (serial_timer == NULL)
+            {
+                /* Actual reboot is delayed to give the HTTP server a chance to send the content generated by CGI and gracefully
+                 * close the connection */
+                serial_timer = xTimerCreate("serial_timer", pdMS_TO_TICKS(1000), pdFALSE, NULL, reboot_timer_callback);
+                xTimerStart(serial_timer, 0);
+            }
+        }
+
+        /* Write the response using chunked transmission coding. */
+        response.content_type = HTTPSRV_CONTENT_TYPE_HTML;
+        /* Set content length to -1 to indicate unknown content length. */
+        response.content_length = -1;
+        response.data           = "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0 Transitional//EN\">";
+        response.data_length    = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data        = "<html><head><title>Success</title>";
+        response.data_length = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data        = "<meta http-equiv=\"refresh\" content=\"0; url=serial.shtml\"></head><body></body></html>";
         response.data_length = strlen(response.data);
         HTTPSRV_cgi_write(&response);
         response.data_length = 0;

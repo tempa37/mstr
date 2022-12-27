@@ -6,6 +6,7 @@
  * Author: Ildar Valetov
  */
 
+#include <stdio.h>
 #include "fsl_debug_console.h"
 #include "mflash_drv.h"
 #include "settings.h"
@@ -14,6 +15,7 @@
 
 settings_t settings;
 calibr_t calibr;
+identity_t identity;
 
 static const uint16_t crc16table[] = {
     0x0000, 0xC0C1, 0xC181, 0x0140, 0xC301, 0x03C0, 0x0280, 0xC241,
@@ -70,6 +72,11 @@ static uint16_t settings_crc_calc(settings_t *settings)
 static uint16_t settings_crc_calibr(calibr_t *calibr)
 {
     return crc((char *)calibr, sizeof(calibr_t));
+}
+
+static uint16_t settings_crc_identity(identity_t *identity)
+{
+    return crc((char *)identity, sizeof(identity_t));
 }
 
 static int32_t flash_read(uint32_t addr, uint32_t *buffer, uint32_t len)
@@ -169,6 +176,35 @@ static status_t settings_read_calibr(calibr_t *calibr)
     return status;
 }
 
+static status_t settings_read_identity(identity_t *identity)
+{
+    status_t status;
+    uint32_t addr;
+    uint32_t len;
+    uint16_t crc;
+
+    uint32_t buf[MFLASH_PAGE_SIZE / 4];
+    uint16_t *crc_p = (uint16_t *)((uint8_t *)buf + MFLASH_PAGE_SIZE - sizeof(uint16_t));
+    identity_t *identity_p = (identity_t *)((uint8_t *)buf);
+
+    len = sizeof(identity_t);
+    if (len > MFLASH_PAGE_SIZE)
+        return kStatus_InvalidArgument;
+
+    addr = FLASH_AREA_IDENTITY_ADDR;
+    status = flash_read(addr, buf, MFLASH_PAGE_SIZE);
+    if (status != kStatus_Success)
+        return status;
+
+    crc = settings_crc_identity(identity_p);
+    if (crc != *crc_p)
+        return kStatus_Fail;
+
+    memcpy(identity, buf, sizeof(identity_t));
+
+    return status;
+}
+
 static status_t settings_write_config(settings_t *settings)
 {
     status_t status;
@@ -229,17 +265,43 @@ static status_t settings_write_calibr(calibr_t *calibr)
     return status;
 }
 
+static status_t settings_write_identity(identity_t *identity)
+{
+    status_t status;
+    uint32_t addr;
+    uint32_t len;
+
+    uint32_t buf[MFLASH_PAGE_SIZE / 4];
+    uint16_t *crc_p = (uint16_t *)((uint8_t *)buf + MFLASH_PAGE_SIZE - sizeof(uint16_t));
+
+    len = sizeof(identity_t);
+    if (len > MFLASH_PAGE_SIZE)
+        return kStatus_InvalidArgument;
+
+    addr = FLASH_AREA_IDENTITY_ADDR;
+
+    memset(buf, 0xFF, MFLASH_PAGE_SIZE);
+    memcpy(buf, identity, sizeof(identity_t));
+    *crc_p = settings_crc_identity(identity);
+
+    status = mflash_drv_sector_erase(addr);
+    if (status != kStatus_Success)
+        return status;
+
+    status = mflash_drv_page_program(addr, buf);
+    if (status != kStatus_Success)
+        return status;
+
+    return status;
+}
+
 static void settings_set_default(settings_t *settings)
 {
     memset(settings, 0, sizeof(settings_t));
 
-    strcpy(settings->info.hw_ver, HARDWARE_VER);
-    strcpy(settings->info.sn, "0001");
-
     strcpy(settings->network.ip_addr, DEFAULT_IP_ADDR);
     strcpy(settings->network.ip_mask, DEFAULT_NETMASK);
     strcpy(settings->network.ip_gtw, DEFAULT_GATEWAY);
-    strcpy(settings->network.mac, "00:10:1A:22:00:01");
 
     settings->serial[RS1].baudrate = 9600;
     settings->serial[RS1].databits = 8;
@@ -272,6 +334,17 @@ static void settings_calibr_default(calibr_t *calibr)
     calibr->is_active = false;
 }
 
+static void settings_identity_default(identity_t *identity)
+{
+    memset(identity, 0, sizeof(identity_t));
+
+    identity->hw[0] = 0;
+    identity->hw[1] = 3;
+    identity->sn = 1;
+    identity->mac[0] = 0x01;
+    identity->mac[1] = 0x00;
+}
+
 static void settings_calibr_init(calibr_t *calibr)
 {
     status_t status;
@@ -283,19 +356,60 @@ static void settings_calibr_init(calibr_t *calibr)
     }
 }
 
-int settings_init(settings_t *settings)
+static void settings_identity_init(identity_t *identity)
+{
+    status_t status;
+
+    status = settings_read_identity(identity);
+    if (status != kStatus_Success)
+    {
+        settings_identity_default(identity);
+    }
+}
+
+void settings_identity_settings(identity_t *identity, settings_t *settings)
+{
+    memset(&settings->info, 0, sizeof(info_t));
+    memset(settings->network.mac, 0, MAC_ADDRSTRLEN);
+
+    sprintf(settings->info.hw_ver, "%u.%u", identity->hw[1], identity->hw[0]);
+    sprintf(settings->info.sn, "%04u", identity->sn);
+    sprintf(settings->network.mac, "00:10:A1:30:%02X:%02X", identity->mac[1], identity->mac[0]);
+}
+
+int settings_set_mac_address(uint8_t (*macAddr)[6])
+{
+    status_t status;
+    identity_t identity_temp;
+
+    status = settings_read_identity(&identity_temp);
+    if (status != kStatus_Success)
+        return -1;
+
+    /* Set TMT OUI. */
+    macAddr[0][0] = 0x00;
+    macAddr[0][1] = 0x10;
+    macAddr[0][2] = 0xA1;
+
+    macAddr[0][3] = 0x30;
+    macAddr[0][4] = identity.mac[1];
+    macAddr[0][5] = identity.mac[0];
+
+    return 0;
+}
+
+void settings_init(settings_t *settings)
 {
     status_t status;
 
     settings_calibr_init(&calibr);
+    settings_identity_init(&identity);
     status = settings_read_config(settings);
     if (status != kStatus_Success)
     {
         settings_set_default(settings);
-        return -1;
     }
-
-    return 0;
+    settings_identity_settings(&identity, settings);
 }
 
 int settings_save(settings_t *settings)
@@ -314,6 +428,17 @@ int settings_calibr_save(calibr_t *calibr)
     status_t status;
 
     status = settings_write_calibr(calibr);
+    if (status != kStatus_Success)
+        return -1;
+
+    return 0;
+}
+
+int settings_identity_save(identity_t *identity)
+{
+    status_t status;
+
+    status = settings_write_identity(identity);
     if (status != kStatus_Success)
         return -1;
 

@@ -1,0 +1,104 @@
+<!DOCTYPE HTML SYSTEM>
+<html>
+
+<head>
+    <title>ИМПУЛЬС-3</title>
+    <meta content="text/html; charset=utf-8" http-equiv=Content-Type>
+    <link rel="stylesheet" type="text/css" href="httpsrv.css">
+</head>
+
+<body onload="window_onload()">
+    <div class="page_body">
+        <h2>Идентификация устройства</h2>
+        <form name="submit" action="serial.cgi" method="post" onsubmit="return validate_form(this)">
+            <table style="width: 100%">
+                <tr>
+                    <th colspan="2" class="tbl">Идентификационные параметры</th>
+                </tr>
+                <tr>
+                    <td class="tbl" width="50%"><span style="font-weight:bold">MAC-адрес [ 00:10:A1:30: ]</span></td>
+                    <td align="center">
+                        <input type="text" id="mac_1" name="mac_1" value="00" size="2"></input>
+                        <span>:</span>
+                        <input type="text" id="mac_0" name="mac_0" value="01" size="2"></input>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="tbl"><span style="font-weight:bold">Серийный номер</span></td>
+                    <td align="center">
+                        <input type="text" id="sn" name="sn" value="0001" size="11"></input>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="tbl"><span style="font-weight:bold">Версия АО</span></td>
+                    <td align="center">
+                        <input type="text" id="hw" name="hw" value="2.5" size="11"></input>
+                    </td>
+                </tr>
+            </table>
+            <br>
+            <strong style="color:red;">Предупреждение: устройство будет перезагружено после применения настроек!</strong>
+            <br><br>
+            <input value="Отмена" type="reset"></input>
+            <input value="Применить" type="submit"></input>
+        </form>
+    </div>
+
+    <script type="text/javascript">
+        function window_onload() {
+            var serial = {
+                <%serial_settings%>
+            };
+
+            Object.keys(serial).forEach(function(id) {
+                var doc = document.getElementById(id);
+                doc.value = serial[id];
+            })
+        }
+
+        function validate_mac(mac) {
+            if (/^([0-9a-fA-F]{2})$/.test(mac))
+            {
+                return true;
+            }
+            return false;
+        }
+
+        function validate_sn(sn) {
+            if (/^([0-9]{4})$/.test(sn))
+            {
+                return true;
+            }
+            return false;
+        }
+
+        function validate_hw(hw) {
+            if (/^([0-9]+[.][0-9]+)$/.test(hw))
+            {
+                return true;
+            }
+            return false;
+        }
+
+        function validate_form(obj) {
+            if (validate_mac(obj["mac_1"].value) == false) {
+                alert("Ошибочно введен MAC-адрес!\r\n Пример: FF \n Состоять из 2-ух символов от 00 до FF.");
+                return false;
+            }
+            if (validate_mac(obj["mac_0"].value) == false) {
+                alert("Ошибочно введен MAC-адрес!\r\n Пример: FF \n Состоять из 2-ух символов от 00 до FF.");
+                return false;
+            }
+            if (validate_sn(obj["sn"].value) == false) {
+                alert("Ошибочно введен Серийный номер!\r\n Пример: 0001 \n Состоять из 4-ёх цифр от 0000 до 9999.");
+                return false;
+            }
+            if (validate_hw(obj["hw"].value) == false) {
+                alert("Ошибочно введена Версия АО!\r\n Пример: 2.5 \n Состоять из цифр разделенных точкой.");
+                return false;
+            }
+            return true;
+        }
+    </script>
+</body>
+</html>

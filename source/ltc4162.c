@@ -17,6 +17,8 @@
 #include "read_write_lock.h"
 #include "settings.h"
 
+//#define DEBUG_READ
+
 lpi2c_rtos_handle_t master_rtos_handle;
 ltc_struct_t ltc;
 ltc_error_t ltc_err;
@@ -323,6 +325,7 @@ static void ltc4162_get_charger_state(ltc_struct_t *ltc)
         break;
     case LTC4162_CHARGER_STATE_ENUM_C_OVER_X_TERM:
         ltc->charge.is_full = true;
+        ltc->charge.capacity = calibr.capacity;
         break;
     case LTC4162_CHARGER_STATE_ENUM_CC_CV_CHARGE:
         ltc->charge.charge = true;
@@ -343,43 +346,43 @@ static uint8_t ltc4162_vbat_to_cap(ltc_struct_t *ltc)
 
     vbat = LTC4162_VBAT_FORMAT_I2R(ltc->data.vbat);
 
-    if ((vbat > 3.069) && (vbat < 3.194))
+    if ((vbat > 3.069) && (vbat <= 3.194))
         percent = 5;
-    else if ((vbat > 3.194) && (vbat < 3.222))
+    else if ((vbat > 3.194) && (vbat <= 3.222))
         percent = 10;
-    else if ((vbat > 3.222) && (vbat < 3.231))
+    else if ((vbat > 3.222) && (vbat <= 3.231))
         percent = 15;
-    else if ((vbat > 3.231) && (vbat < 3.238))
+    else if ((vbat > 3.231) && (vbat <= 3.238))
         percent = 20;
-    else if ((vbat > 3.238) && (vbat < 3.243))
+    else if ((vbat > 3.238) && (vbat <= 3.243))
         percent = 25;
-    else if ((vbat > 3.243) && (vbat < 3.247))
+    else if ((vbat > 3.243) && (vbat <= 3.247))
         percent = 30;
-    else if ((vbat > 3.247) && (vbat < 3.250))
+    else if ((vbat > 3.247) && (vbat <= 3.250))
         percent = 35;
-    else if ((vbat > 3.250) && (vbat < 3.252))
+    else if ((vbat > 3.250) && (vbat <= 3.252))
         percent = 40;
-    else if ((vbat > 3.252) && (vbat < 3.254))
+    else if ((vbat > 3.252) && (vbat <= 3.254))
         percent = 45;
-    else if ((vbat > 3.254) && (vbat < 3.257))
+    else if ((vbat > 3.254) && (vbat <= 3.257))
         percent = 50;
-    else if ((vbat > 3.257) && (vbat < 3.266))
+    else if ((vbat > 3.257) && (vbat <= 3.266))
         percent = 55;
-    else if ((vbat > 3.266) && (vbat < 3.280))
+    else if ((vbat > 3.266) && (vbat <= 3.280))
         percent = 60;
-    else if ((vbat > 3.280) && (vbat < 3.285))
+    else if ((vbat > 3.280) && (vbat <= 3.285))
         percent = 65;
-    else if ((vbat > 3.285) && (vbat < 3.287))
+    else if ((vbat > 3.285) && (vbat <= 3.287))
         percent = 70;
-    else if ((vbat > 3.287) && (vbat < 3.289))
+    else if ((vbat > 3.287) && (vbat <= 3.289))
         percent = 75;
-    else if ((vbat > 3.289) && (vbat < 3.291))
+    else if ((vbat > 3.289) && (vbat <= 3.291))
         percent = 80;
-    else if ((vbat > 3.291) && (vbat < 3.295))
+    else if ((vbat > 3.291) && (vbat <= 3.295))
         percent = 85;
-    else if ((vbat > 3.295) && (vbat < 3.297))
+    else if ((vbat > 3.295) && (vbat <= 3.297))
         percent = 90;
-    else if ((vbat > 3.297) && (vbat < 3.310))
+    else if ((vbat > 3.297) && (vbat <= 3.310))
         percent = 95;
     else if (vbat > 3.310)
         percent = 100;
@@ -553,6 +556,27 @@ void ltc4162_routine(void)
     uint8_t timer_check;
 
     memset(&ltc_temp, 0, sizeof(ltc_struct_t));
+
+#ifdef DEBUG_READ
+    DELAY_MS(2000);
+    uint16_t data[66];
+    uint16_t regs[66] = {
+            0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A,
+            0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x14, 0x15, 0x16,
+            0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x20, 0x21, 0x22,
+            0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x2B, 0x2E,
+            0x30, 0x31, 0x32, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3A,
+            0x3B, 0x3C, 0x3D, 0x3E, 0x3F, 0x40, 0x41, 0x42, 0x43, 0x44,
+            0x45, 0x46, 0x47, 0x48, 0x4A, 0x4B
+    };
+
+    memset(data, 0xFFFF, sizeof(data));
+    for (int i = 0; i < 66; i++)
+    {
+        ltc4162_read_register(regs[i], &data[i]);
+        PRINTF("[0x%02X] = %u\r\n", regs[i], data[i]);
+    }
+#endif
 
     while (1)
     {

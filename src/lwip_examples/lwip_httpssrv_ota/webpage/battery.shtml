@@ -72,7 +72,7 @@
             <td align="center"><span id="cap">24000.0 mAh</span></td>
         </tr>
     </table>
-    <br>
+    <br></br>
     <form name="submit" action="calibr.cgi" method="post">
         <input type="submit" name="calibr" value="Калибровать"></input>
     </form>

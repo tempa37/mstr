@@ -18,6 +18,7 @@
 #include "network_cfg.h"
 
 #include "fsl_silicon_id.h"
+#include <stdio.h>
 /*${header:end}*/
 
 /*******************************************************************************
@@ -30,7 +31,7 @@
 /* @TEST_ANCHOR */
 
 #ifndef EXAMPLE_BANNER
-#define EXAMPLE_BANNER "mbedTLS HTTPS Server example"
+#define EXAMPLE_BANNER "IMPULS-3 firmware made by Transmash-Tomsk"
 #endif
 /*${macro:end}*/
 
@@ -69,7 +70,14 @@ int initNetwork(void)
 
 #ifndef configMAC_ADDR
     /* Set special address for each chip. */
-    (void)SILICONID_ConvertToMacAddr(&enet_config.macAddress);
+    if (settings_set_mac_address(&enet_config.macAddress) != 0)
+    {
+        (void)SILICONID_ConvertToMacAddr(&enet_config.macAddress);
+        sprintf(settings.network.mac, "%02X:%02X:%02X:%02X:%02X:%02X",
+                enet_config.macAddress[0], enet_config.macAddress[1],
+                enet_config.macAddress[2], enet_config.macAddress[3],
+                enet_config.macAddress[4], enet_config.macAddress[5]);
+    }
 #endif
 
     ip4addr_aton(settings.network.ip_addr, &netif_ipaddr);
@@ -92,6 +100,10 @@ int initNetwork(void)
                         ((u8_t *)&netif_netmask)[2], ((u8_t *)&netif_netmask)[3]));
     LWIP_PLATFORM_DIAG((" IPv4 Gateway     : %u.%u.%u.%u", ((u8_t *)&netif_gw)[0], ((u8_t *)&netif_gw)[1],
                         ((u8_t *)&netif_gw)[2], ((u8_t *)&netif_gw)[3]));
+    LWIP_PLATFORM_DIAG((" MAC Address      : %02X:%02X:%02X:%02X:%02X:%02X",
+                        enet_config.macAddress[0], enet_config.macAddress[1],
+                        enet_config.macAddress[2], enet_config.macAddress[3],
+                        enet_config.macAddress[4], enet_config.macAddress[5]));
     LWIP_PLATFORM_DIAG(("************************************************"));
 
     return INIT_SUCCESS;
