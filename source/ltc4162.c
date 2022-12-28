@@ -285,7 +285,7 @@ static uint32_t ltc4162_get_interval(void)
     uint64_t curr_time;
 
     curr_time = global_tick_counter;
-    if ((prev_time == 0) || ((curr_time - prev_time) > 1000))
+    if ((prev_time == 0) || ((curr_time - prev_time) > LTC4162_INTERVAL_TIMEOUT))
         interval = 0;
     else
         interval = (uint32_t)(curr_time - prev_time);
@@ -294,12 +294,55 @@ static uint32_t ltc4162_get_interval(void)
     return interval;
 }
 
+static int ltc4162_ibat_average(float *ibat)
+{
+    static float ibat_sum = 0;
+    static uint8_t ibat_idx = 0;
+
+    ibat_sum += *ibat;
+    ibat_idx++;
+
+    if (ibat_idx == 10)
+    {
+        *ibat = ibat_sum / 10.0;
+        ibat_sum = 0;
+        ibat_idx = 0;
+
+        return 0;
+    }
+
+    return -1;
+}
+
+static int ltc4162_vbat_average(float *vbat)
+{
+    static float vbat_sum = 0;
+    static uint8_t vbat_idx = 0;
+
+    vbat_sum += *vbat;
+    vbat_idx++;
+
+    if (vbat_idx == 10)
+    {
+        *vbat = vbat_sum / 10.0;
+        vbat_sum = 0;
+        vbat_idx = 0;
+
+        return 0;
+    }
+
+    return -1;
+}
+
 static void ltc4162_calc_charge_level(ltc_struct_t *ltc)
 {
     float ibat;
     uint32_t interval;
 
     ibat = LTC4162_IBAT_FORMAT_I2R(ltc->data.ibat);
+    if (ltc4162_ibat_average(&ibat) != 0)
+        return;
+
     interval = ltc4162_get_interval();
 
     ltc->charge.capacity += ((ibat * interval) / 3600.0);
@@ -339,12 +382,9 @@ static void ltc4162_get_charger_state(ltc_struct_t *ltc)
     }
 }
 
-static uint8_t ltc4162_vbat_to_cap(ltc_struct_t *ltc)
+static uint8_t ltc4162_vbat_to_cap(float vbat)
 {
     uint8_t percent = 0;
-    float vbat;
-
-    vbat = LTC4162_VBAT_FORMAT_I2R(ltc->data.vbat);
 
     if ((vbat > 3.069) && (vbat <= 3.194))
         percent = 5;
@@ -390,20 +430,37 @@ static uint8_t ltc4162_vbat_to_cap(ltc_struct_t *ltc)
     return percent;
 }
 
-static int ltc4162_process(ltc_struct_t *ltc)
+static int ltc4162_set_initial_capacity(ltc_struct_t *ltc)
 {
-    static bool cflag = false;
+    static bool icap_flag = false;
+    float vbat;
+
+    if (!icap_flag)
+    {
+        vbat = LTC4162_VBAT_FORMAT_I2R(ltc->data.vbat);
+        if (ltc4162_vbat_average(&vbat) != 0)
+            return -1;
+        icap_flag = true;
+    }
 
     if (ltc->charge.capacity == 0.0)
     {
         if (calibr.is_active)
             ltc->charge.capacity = 0.1;
         else
-            ltc->charge.capacity = (float)(calibr.capacity * ltc4162_vbat_to_cap(ltc) / 100.0);
+            ltc->charge.capacity = (float)(calibr.capacity * ltc4162_vbat_to_cap(vbat) / 100.0);
     }
 
+    return 0;
+}
+
+static int ltc4162_process(ltc_struct_t *ltc)
+{
+    static bool cflag = false;
+
+    if (ltc4162_set_initial_capacity(ltc) == 0)
+        ltc4162_calc_charge_level(ltc);
     ltc4162_get_charger_state(ltc);
-    ltc4162_calc_charge_level(ltc);
     ltc4162_validate_temperature(ltc);
 
     if (ltc->charge.is_full && calibr.is_active && !cflag)

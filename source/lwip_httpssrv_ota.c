@@ -332,7 +332,7 @@ static int ssi_ltc4162_status(HTTPSRV_SSI_PARAM_STRUCT *param)
 
     memset(buf, 0, sizeof(buf));
     sprintf(buf, "\"charger_state\":%u,\"charge_status\":%u,"
-            "\"system_status\":%u,\"vbat\":%.2f,\"vin\":%.2f,"
+            "\"system_status\":%u,\"vbat\":%.3f,\"vin\":%.2f,"
             "\"vout\":%.2f,\"ibat\":%.2f,\"iin\":%.2f,"
             "\"die_temp\":%.2f,\"thermistor_voltage\":%.2f,"
             "\"chem_cells\":%u,\"config_bits\":%u,\"cap\":%.1f,"
