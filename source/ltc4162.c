@@ -368,11 +368,15 @@ static void ltc4162_get_charger_state(ltc_struct_t *ltc)
         break;
     case LTC4162_CHARGER_STATE_ENUM_C_OVER_X_TERM:
         ltc->charge.is_full = true;
-        ltc->charge.capacity = calibr.capacity;
         break;
     case LTC4162_CHARGER_STATE_ENUM_CC_CV_CHARGE:
         ltc->charge.charge = true;
         break;
+    }
+
+    if (ltc->charge.is_full && !calibr.is_active)
+    {
+        ltc->charge.capacity = calibr.capacity;
     }
 
     if ((LTC4162_VIN_FORMAT_I2R(ltc->data.vin) > 27.0) &&
