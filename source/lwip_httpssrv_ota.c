@@ -1292,6 +1292,12 @@ static int cgi_calibr(HTTPSRV_CGI_REQ_STRUCT *param)
                 calibr.is_active = true;
                 settings_calibr_save(&calibr);
             }
+            else if (strncmp(buffer, "cancel", 6) == 0)
+            {
+                calibr.capacity = LTC4162_DEF_CAPACITY;
+                calibr.is_active = false;
+                settings_calibr_save(&calibr);
+            }
         }
 
         /* Write the response using chunked transmission coding. */

@@ -14,6 +14,13 @@
 #include "modbus.h"
 #include "settings.h"
 #include "tcp_server.h"
+#include "read_write_lock.h"
+#include "adc_channel.h"
+#include "ltc4162.h"
+#include "fsl_gpio.h"
+
+extern ReadWriteLock_t *ltc4162_lock;
+extern ReadWriteLock_t *adc_lock;
 
 AT_NONCACHEABLE_SECTION_INIT(edma_buff_t edma_buff[2]);
 SemaphoreHandle_t lpuart_event[2];
@@ -174,8 +181,10 @@ static void serial_mode_slave_routine(uint32_t port)
     uint32_t len;
     LPUART_Type *base;
     lpuart_edma_handle_t *handle;
-
-    uint16_t data[5] = {0, 1, 2, 3, 4};
+    uint16_t data[7];
+    ltc_struct_t ltc_temp;
+    adc_data_t adc_temp;
+    uint8_t charge;
 
     mb_data.rx = edma_buff[port].rx;
     mb_data.tx = edma_buff[port].tx;
@@ -204,6 +213,29 @@ static void serial_mode_slave_routine(uint32_t port)
             modbus_rtu_read(port, &mb_data);
             len = modbus_rtu_response(&mb_data);
 
+            ReaderLock(ltc4162_lock);
+            ltc_temp = ltc;
+            ReaderUnlock(ltc4162_lock);
+
+            ReaderLock(adc_lock);
+            adc_temp = adc_data;
+            ReaderUnlock(adc_lock);
+
+            charge = 0;
+            if (ltc_temp.charge.is_full)
+                charge = 2;
+            else
+                if (ltc_temp.charge.charge)
+                    charge = 1;
+
+            data[0] = (uint16_t)(adc_temp.voltage * 1000.0);
+            data[1] = (uint16_t)(adc_temp.current * 1000.0);
+            data[2] = ltc_temp.charge.percent;
+            data[3] = ltc_temp.charge.power;
+            data[4] = charge;
+            data[5] = (GPIO_PinRead(GPIO2, 30U) == 0) ? true : false;
+            data[6] = (GPIO_PinRead(GPIO1, 15U) == 0) ? true : false;
+
             if (len)
             {
                 xfer[port].tx.data = edma_buff[port].tx;
@@ -212,11 +244,6 @@ static void serial_mode_slave_routine(uint32_t port)
                 RS485(port, OUTPUT);
                 LPUART_SendEDMA(base, handle, &xfer[port].tx);
             }
-            data[0]++;
-            data[1]++;
-            data[2]++;
-            data[3]++;
-            data[4]++;
         }
     }
 }
