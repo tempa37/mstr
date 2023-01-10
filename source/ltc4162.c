@@ -363,13 +363,13 @@ static void ltc4162_get_charger_state(ltc_struct_t *ltc)
 
     switch (ltc->data.charger_state) {
     case LTC4162_CHARGER_STATE_ENUM_BAT_MISSING_FAULT:
-    case LTC4162_CHARGER_STATE_ENUM_BATTERY_DETECTION:
         ltc->charge.battery = false;
         break;
     case LTC4162_CHARGER_STATE_ENUM_C_OVER_X_TERM:
         ltc->charge.is_full = true;
         break;
     case LTC4162_CHARGER_STATE_ENUM_CC_CV_CHARGE:
+    case LTC4162_CHARGER_STATE_ENUM_BATTERY_DETECTION:
         ltc->charge.charge = true;
         break;
     }
