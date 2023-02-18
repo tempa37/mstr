@@ -2,7 +2,7 @@
 <html>
 
 <head>
-    <title>ИМПУЛЬС-3</title>
+    <title>ИМПУЛЬС-2</title>
     <meta content="text/html; charset=utf-8" http-equiv=Content-Type>
     <link rel="stylesheet" type="text/css" href="httpsrv.css">
 </head>
@@ -15,62 +15,24 @@
                 <th colspan="2" class="tbl">Информация о ЗРУ</th>
             </tr>
             <tr>
-                <td class="tbl" width="50%"><span style="font-weight:bold">Состояние ЗРУ</span></td>
-                <td align="center"><span id="charger_state">charger_suspended</span></td>
+                <td class="tbl" width="50%"><span style="font-weight:bold">Конфиг. биты</span></td>
+                <td align="center"><span id="config">0</span></td>
             </tr>
             <tr>
-                <td class="tbl"><span style="font-weight:bold">Температура ЗРУ</span></td>
-                <td align="center"><span id="die_temp">25.0 C</span></td>
+                <td class="tbl"><span style="font-weight:bold">Напряжение</span></td>
+                <td align="center"><span id="voltage">30.0 В</span></td>
             </tr>
             <tr>
-                <td class="tbl"><span style="font-weight:bold">Конфиг. биты</span></td>
-                <td align="center"><span id="config_bits">0</span></td>
+                <td class="tbl"><span style="font-weight:bold">Ток</span></td>
+                <td align="center"><span id="current">3.0 А</span></td>
             </tr>
             <tr>
-                <td class="tbl"><span style="font-weight:bold">Статус заряда</span></td>
-                <td align="center"><span id="charge_status">charger_off</span></td>
+                <td class="tbl"><span style="font-weight:bold">Мощность</span></td>
+                <td align="center"><span id="power">90.0 Вт</span></td>
             </tr>
             <tr>
-                <td class="tbl"><span style="font-weight:bold">Входное напряжение</span></td>
-                <td align="center"><span id="vin">30.0 В</span></td>
-            </tr>
-            <tr>
-                <td class="tbl"><span style="font-weight:bold">Входной ток</span></td>
-                <td align="center"><span id="iin">3.0 А</span></td>
-            </tr>
-            <tr>
-                <td class="tbl"><span style="font-weight:bold">Выходное напряжение</span></td>
-                <td align="center"><span id="vout">24.0 В</span></td>
-            </tr>
-        </table>
-        <br>
-        <table style="width: 100%">
-            <tr>
-                <th colspan="2" class="tbl">Информация об АКБ</th>
-            </tr>
-            <tr>
-                <td class="tbl" width="50%"><span style="font-weight:bold">Соcтояние АКБ</span></td>
-                <td align="center"><span id="system_status">Разряд</span></td>
-            </tr>
-            <tr>
-                <td class="tbl"><span style="font-weight:bold">Температура АКБ</span></td>
-                <td align="center"><span id="thermistor_voltage">25.0 C</span></td>
-            </tr>
-            <tr>
-                <td class="tbl"><span style="font-weight:bold">Количество ячеек</span></td>
-                <td align="center"><span id="chem_cells">7</span></td>
-            </tr>
-            <tr>
-                <td class="tbl"><span style="font-weight:bold">Напряжение АКБ</span></td>
-                <td align="center"><span id="vbat">3.6 В</span></td>
-            </tr>
-            <tr>
-                <td class="tbl"><span style="font-weight:bold">Ток АКБ</span></td>
-                <td align="center"><span id="ibat">2.0 А</span></td>
-            </tr>
-            <tr>
-                <td class="tbl"><span style="font-weight:bold">Емкость АКБ</span></td>
-                <td align="center"><span id="cap">24000.0 mAh</span></td>
+                <td class="tbl"><span style="font-weight:bold">Емкость</span></td>
+                <td align="center"><span id="cap">24000 mAh</span></td>
             </tr>
         </table>
         <br></br>
@@ -81,57 +43,19 @@
     </div>
 
     <script type="text/javascript">
-        const charger_state = {
-            1: "bat_short_fault",
-            2: "bat_missing_fault",
-            4: "max_charge_time_fault",
-            8: "c_over_x_term",
-            16: "timer_term",
-            32: "ntc_pause",
-            64: "cc_cv_charge",
-            256: "charger_suspended",
-            512: "absorb_charge",
-            2048: "battery_detection",
-            4096: "bat_detect_failed_fault"
-        };
-
-        const charge_status = {
-            0: "charger_off",
-            1: "constant_voltage",
-            2: "constant_current",
-            4: "iin_limit_active",
-            8: "vin_uvcl_active",
-            16: "thermal_reg_active",
-            32: "ilim_reg_active"
-        };
-
-        var bstat = ["Разряд", "Заряд"];
-
-        function getBit(number, bitPosition) {
-            return (number & (1 << bitPosition)) === 0 ? 0 : 1;
-        }
-
         function window_onload() {
             var status = {
-                <%ltc4162_status%>
+                <%ina260_status%>
             };
 
             Object.keys(status).forEach(function(id) {
                 var doc = document.getElementById(id);
-                if (id == "vbat" || id == "vin" || id == "vout")
+                if (id == "voltage")
                     doc.textContent = status[id] + ' В';
-                else if (id == "ibat" || id == "iin")
+                else if (id == "current")
                     doc.textContent = status[id] + ' А';
-                else if (id == "die_temp" || id == "thermistor_voltage")
-                    doc.textContent = status[id] + ' \xB0C';
-                else if (id == "charger_state")
-                    doc.textContent = charger_state[status[id]];
-                else if (id == "charge_status")
-                    doc.textContent = charge_status[status[id]];
-                else if (id == "system_status")
-                    doc.textContent = bstat[getBit(status[id], 8)];
-                else if (id == "chem_cells")
-                    doc.textContent = status[id] & 0x0F;
+                else if (id == "power")
+                    doc.textContent = status[id] + ' Вт';
                 else if (id == "cap")
                     doc.textContent = status[id] + ' mАh';
                 else if (id == "calibr")

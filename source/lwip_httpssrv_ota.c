@@ -48,9 +48,9 @@
 #include "oled_display.h"
 #include "serial.h"
 #include "tcp_server.h"
-#include "ltc4162.h"
 #include "read_write_lock.h"
 #include "adc_channel.h"
+#include "ina260.h"
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
@@ -93,7 +93,7 @@ static int ssi_main_status(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_network_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_rs485_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_gateway_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
-static int ssi_ltc4162_status(HTTPSRV_SSI_PARAM_STRUCT *param);
+static int ssi_ina260_status(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_serial_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
 
 static bool cgi_get_varval(char *src, char *var_name, char *dst, uint32_t length);
@@ -148,13 +148,13 @@ const HTTPSRV_SSI_LINK_STRUCT ssi_lnk_tbl[] = {
     {"network_settings", ssi_network_settings},
     {"rs485_settings", ssi_rs485_settings},
     {"gateway_settings", ssi_gateway_settings},
-    {"ltc4162_status", ssi_ltc4162_status},
+    {"ina260_status", ssi_ina260_status},
     {"serial_settings", ssi_serial_settings},
     {0, 0} // DO NOT REMOVE - last item - end of table
 };
 
 volatile uint64_t global_tick_counter;
-ReadWriteLock_t *ltc4162_lock;
+ReadWriteLock_t *ina260_lock;
 ReadWriteLock_t *adc_lock;
 
 /*******************************************************************************
@@ -221,29 +221,19 @@ static int ssi_disabled_input(HTTPSRV_SSI_PARAM_STRUCT *param)
 static int ssi_main_status(HTTPSRV_SSI_PARAM_STRUCT *param)
 {
     char buf[512];
-    ltc_struct_t ltc_temp;
+    ina_struct_t ina_temp;
     adc_data_t adc_temp;
     bool rs[2];
-    uint8_t pwr = 0, chg = 0;
 
     uint64_t uptime = global_tick_counter / 1000;
 
-    ReaderLock(ltc4162_lock);
-    ltc_temp = ltc;
-    ReaderUnlock(ltc4162_lock);
+    ReaderLock(ina260_lock);
+    ina_temp = ina;
+    ReaderUnlock(ina260_lock);
 
     ReaderLock(adc_lock);
     adc_temp = adc_data;
     ReaderUnlock(adc_lock);
-
-    if (ltc_temp.charge.power)
-        pwr = 1;
-
-    if (ltc_temp.charge.is_full)
-        chg = 2;
-    else
-        if (ltc_temp.charge.charge)
-            chg = 1;
 
     rs[0] = (GPIO_PinRead(GPIO2, 30U) == 0) ? true : false;
     rs[1] = (GPIO_PinRead(GPIO1, 15U) == 0) ? true : false;
@@ -253,15 +243,15 @@ static int ssi_main_status(HTTPSRV_SSI_PARAM_STRUCT *param)
             "\"gtw\":\"%s\",\"mac\":\"%s\",\"sw\":\"%s\","
             "\"hw\":\"%s\",\"sn\":\"%s\",\"uptime\":%llu,"
             "\"chlev\":%u,\"volt\":%.2f,\"curr\":%.2f,"
-            "\"rs1\":%u,\"rs2\":%u,\"ltc\":%u,"
+            "\"rs1\":%u,\"rs2\":%u,"
             "\"pwr\":%u,\"chg\":%u",
             DEVICE_NAME, settings.network.ip_addr,
             settings.network.ip_mask, settings.network.ip_gtw,
             settings.network.mac, SOFTWARE_VER,
             settings.info.hw_ver, settings.info.sn,
-            uptime, ltc_temp.charge.percent,
+            uptime, ina_temp.info.level,
             adc_temp.voltage, adc_temp.current, rs[0], rs[1],
-            !ltc_temp.error.error, pwr, chg);
+            ina_temp.info.source, ina_temp.info.mode);
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
@@ -320,34 +310,25 @@ static int ssi_gateway_settings(HTTPSRV_SSI_PARAM_STRUCT *param)
     return (0);
 }
 
-/* Server Side Include callback for LTC4162 page status. */
-static int ssi_ltc4162_status(HTTPSRV_SSI_PARAM_STRUCT *param)
+/* Server Side Include callback for INA260 page status. */
+static int ssi_ina260_status(HTTPSRV_SSI_PARAM_STRUCT *param)
 {
     char buf[512];
-    ltc_struct_t ltc_temp;
+    ina_struct_t ina_temp;
 
-    ReaderLock(ltc4162_lock);
-    ltc_temp = ltc;
-    ReaderUnlock(ltc4162_lock);
+    ReaderLock(ina260_lock);
+    ina_temp = ina;
+    ReaderUnlock(ina260_lock);
 
     memset(buf, 0, sizeof(buf));
-    sprintf(buf, "\"charger_state\":%u,\"charge_status\":%u,"
-            "\"system_status\":%u,\"vbat\":%.3f,\"vin\":%.2f,"
-            "\"vout\":%.2f,\"ibat\":%.2f,\"iin\":%.2f,"
-            "\"die_temp\":%.2f,\"thermistor_voltage\":%.2f,"
-            "\"chem_cells\":%u,\"config_bits\":%u,\"cap\":%.1f,"
+    sprintf(buf, "\"config\":\"%04X\",\"current\":%.5f,"
+            "\"voltage\":%.5f,\"power\":%.5f,\"cap\":%.1f,"
             "\"calibr\":[%u,%.2f]",
-            ltc_temp.data.charger_state, ltc_temp.data.charge_status,
-            ltc_temp.data.system_status,
-            LTC4162_VBAT_FORMAT_I2R(ltc_temp.data.vbat),
-            LTC4162_VIN_FORMAT_I2R(ltc_temp.data.vin),
-            LTC4162_VOUT_FORMAT_I2R(ltc_temp.data.vout),
-            LTC4162_IBAT_FORMAT_I2R(ltc_temp.data.ibat),
-            LTC4162_IIN_FORMAT_I2R(ltc_temp.data.iin),
-            LTC4162_DIE_TEMP_FORMAT_I2R(ltc_temp.data.die_temp),
-            LTC4162_NTCS0402E3103FLT_I2R(ltc_temp.data.thermistor_voltage),
-            ltc_temp.data.chem_cells, ltc_temp.data.config_bits,
-            ltc_temp.charge.capacity, calibr.is_active, calibr.capacity);
+            ina_temp.data.config,
+            INA260_CURRENT_FORMAT(ina_temp.data.current),
+            INA260_VOLTAGE_FORMAT(ina_temp.data.voltage),
+            INA260_POWER_FORMAT(ina_temp.data.power),
+            ina_temp.charge.capacity, calibr.is_active, calibr.capacity);
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
@@ -1288,13 +1269,13 @@ static int cgi_calibr(HTTPSRV_CGI_REQ_STRUCT *param)
         {
             if (strncmp(buffer, "calibr", 6) == 0)
             {
-                calibr.capacity = LTC4162_DEF_CAPACITY;
+                calibr.capacity = INA260_DEF_CAPACITY;
                 calibr.is_active = true;
                 settings_calibr_save(&calibr);
             }
             else if (strncmp(buffer, "cancel", 6) == 0)
             {
-                calibr.capacity = LTC4162_DEF_CAPACITY;
+                calibr.capacity = INA260_DEF_CAPACITY;
                 calibr.is_active = false;
                 settings_calibr_save(&calibr);
             }
@@ -1567,17 +1548,17 @@ static void tcp_server_thread(void *arg)
 }
 
 /*!
- * @brief LTC4162 function
+ * @brief INA260 function
  */
-static void ltc4162_thread(void *arg)
+static void ina260_thread(void *arg)
 {
     LWIP_UNUSED_ARG(arg);
 
-    ltc4162_init();
+    ina260_init();
 
     while (1)
     {
-        ltc4162_routine();
+        ina260_routine();
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
 
@@ -1719,7 +1700,7 @@ int main(void)
 
     settings_init(&settings);
 
-    ltc4162_lock = CreateReadWriteLockPreferWriter();
+    ina260_lock = CreateReadWriteLockPreferWriter();
     adc_lock = CreateReadWriteLockPreferWriter();
 
     PRINTF("Build " __DATE__ " " __TIME__ "\r\n");
@@ -1741,7 +1722,7 @@ int main(void)
     if (sys_thread_new("tcp_server", tcp_server_thread, NULL, TCP_SERVER_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
         LWIP_ASSERT("main(): Task creation failed.", 0);
 
-    if (sys_thread_new("ltc4162", ltc4162_thread, NULL, LTC4162_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
+    if (sys_thread_new("ina260", ina260_thread, NULL, INA260_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
         LWIP_ASSERT("main(): Task creation failed.", 0);
 
     if (sys_thread_new("adc_channel", adc_channel_thread, NULL, ADC_CHANNEL_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)

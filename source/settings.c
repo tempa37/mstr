@@ -11,7 +11,7 @@
 #include "mflash_drv.h"
 #include "settings.h"
 #include "serial.h"
-#include "ltc4162.h"
+#include "ina260.h"
 
 settings_t settings;
 calibr_t calibr;
@@ -330,7 +330,7 @@ static void settings_calibr_default(calibr_t *calibr)
 {
     memset(calibr, 0, sizeof(calibr_t));
 
-    calibr->capacity = LTC4162_DEF_CAPACITY;
+    calibr->capacity = INA260_DEF_CAPACITY;
     calibr->is_active = false;
 }
 

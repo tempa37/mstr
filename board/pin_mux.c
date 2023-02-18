@@ -230,7 +230,7 @@ void BOARD_InitPins(void) {
 
   /* GPIO configuration of EN1 on GPIO_SD_B1_03 (pin M4) */
   gpio_pin_config_t EN1_config = {
-      .direction = kGPIO_DigitalOutput,
+      .direction = kGPIO_DigitalInput,
       .outputLogic = 0U,
       .interruptMode = kGPIO_NoIntmode
   };

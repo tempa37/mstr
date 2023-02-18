@@ -2,7 +2,7 @@
 <html>
 
 <head>
-    <title>ИМПУЛЬС-3</title>
+    <title>ИМПУЛЬС-2</title>
     <meta content="text/html; charset=utf-8" http-equiv=Content-Type>
     <link rel="stylesheet" type="text/css" href="httpsrv.css">
 </head>
@@ -58,11 +58,7 @@
             <th colspan="2" class="tbl">Служебная информация</th>
         </tr>
         <tr>
-            <td class="tbl" width="50%"><span style="font-weight:bold">Связь с ЗРУ</span></td>
-            <td align="center"><span id="ltc">есть</span></td>
-        </tr>
-        <tr>
-            <td class="tbl"><span style="font-weight:bold">Режим питания</span></td>
+            <td class="tbl" width="50%"><span style="font-weight:bold">Режим питания</span></td>
             <td align="center"><span id="pwr">Входная сеть</span></td>
         </tr>
         <tr>
@@ -116,9 +112,10 @@
         }
 
         var rs = ["Нет", "Есть"];
-        var colr = ["red", "green"];
+        var colr = ["red", "#666"];
         var pwr = ["АКБ", "Входная сеть"];
-        var chg = ["Разряд", "Заряд", "Заряжено"];
+        var chg = ["Разряд", "Заряд", "Заряжено", "Нет АКБ", "Ошибка"];
+        var color = ["#666", "#666", "#666", "red", "red"];
 
         function window_onload() {
             var status = {
@@ -129,20 +126,23 @@
                 var doc = document.getElementById(id);
                 if (id == "uptime")
                     doc.textContent = s2p(status[id]);
-                else if (id == "chlev")
+                else if (id == "chlev") {
                     doc.textContent = status[id] + ' \x25';
-                else if (id == "volt")
+                    if (status["chg"] == 3 || status["chg"] == 4)
+                        doc.textContent = "-";
+                } else if (id == "volt")
                     doc.textContent = status[id] + ' В';
                 else if (id == "curr")
                     doc.textContent = status[id] + ' А';
-                else if (id == "rs1" || id == "rs2" || id == "ltc") {
+                else if (id == "rs1" || id == "rs2") {
                     doc.textContent = rs[status[id]];
                     doc.style.color = colr[status[id]];
                 } else if (id == "pwr")
                     doc.textContent = pwr[status[id]];
-                else if (id == "chg")
+                else if (id == "chg") {
                     doc.textContent = chg[status[id]];
-                else
+                    doc.style.color = color[status[id]];
+                } else
                     doc.textContent = status[id];
             })
         }

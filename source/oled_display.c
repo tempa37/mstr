@@ -15,7 +15,7 @@
 #include "oled_display.h"
 #include "GUI_paint.h"
 #include "logo.h"
-#include "ltc4162.h"
+#include "ina260.h"
 #include "settings.h"
 #include "read_write_lock.h"
 #include "adc_channel.h"
@@ -26,7 +26,7 @@ AT_NONCACHEABLE_SECTION_INIT(uint8_t edma_buffer[TRANSFER_SIZE]) = {0};
 static uint8_t image_buffer[TRANSFER_SIZE];
 SemaphoreHandle_t lpspi_event = NULL;
 
-extern ReadWriteLock_t *ltc4162_lock;
+extern ReadWriteLock_t *ina260_lock;
 extern ReadWriteLock_t *adc_lock;
 
 /*!
@@ -401,7 +401,7 @@ void oled_display_render_part(const uint8_t *image, uint8_t x_start, uint8_t y_s
     oled_display_write(&write);
 }
 
-static void oled_display_set_charge_val(bool charge, uint8_t value)
+static void oled_display_set_charge_val(bool charge, bool full, uint8_t value)
 {
     const uint8_t percent[] = {12, 17, 22, 27, 32, 37, 42, 47, 52, 57, 63};
     char buffer[16] = {0};
@@ -415,13 +415,13 @@ static void oled_display_set_charge_val(bool charge, uint8_t value)
     sprintf(buffer, "%u%%", value);
     Paint_DrawString_EN(80, 8, buffer, &Courier16R, BLACK, WHITE);
 
-    if (value == 100)
+    if ((value == 100) && (full == true))
         Paint_DrawString_EN(36, 28, "заряжено", &Courier12R, BLACK, WHITE);
 
     if (charge)
     {
         color = GREEN;
-        if ((value >= 0) && (value < 100))
+        if ((value >= 0) && (value <= 100) && (full == false))
             Paint_DrawString_EN(22, 28, "идёт зарядка", &Courier12R, BLACK, WHITE);
     }
     else
@@ -500,7 +500,7 @@ static void oled_display_set_batt_error(bool error)
 
 static void oled_display_set_sys_error(bool error)
 {
-    Paint_ClearWindows(4, 4, 124, 62, BLACK);
+    Paint_ClearWindows(4, 4, 120, 40, BLACK);
 
     if (error)
     {
@@ -536,14 +536,14 @@ static void oled_display_set_screen_init(uint8_t *image)
 
 static void oled_display_set_screen_changes(void)
 {
-    ltc_struct_t ltc_temp;
+    ina_struct_t ina_temp;
     adc_data_t adc_temp;
     bool rs[2];
     float voltage, current;
 
-    ReaderLock(ltc4162_lock);
-    ltc_temp = ltc;
-    ReaderUnlock(ltc4162_lock);
+    ReaderLock(ina260_lock);
+    ina_temp = ina;
+    ReaderUnlock(ina260_lock);
 
     ReaderLock(adc_lock);
     adc_temp = adc_data;
@@ -552,14 +552,16 @@ static void oled_display_set_screen_changes(void)
     rs[0] = (GPIO_PinRead(GPIO2, 30U) == 0) ? true : false;
     rs[1] = (GPIO_PinRead(GPIO1, 15U) == 0) ? true : false;
 
-    oled_display_set_sys_error(ltc_temp.error.error);
-    if (!ltc_temp.error.error)
+    oled_display_set_sys_error(ina_temp.error.error);
+    oled_display_set_input_type(!ina_temp.charge.power);
+    if (!ina_temp.error.error)
     {
-        oled_display_set_input_type(!ltc_temp.charge.power);
-        oled_display_set_batt_error(!ltc_temp.charge.battery);
-        if (ltc_temp.charge.battery)
+        oled_display_set_batt_error(!ina_temp.charge.battery);
+        if (ina_temp.charge.battery)
         {
-            oled_display_set_charge_val(ltc_temp.charge.charge, ltc_temp.charge.percent);
+            oled_display_set_charge_val(ina_temp.charge.charge,
+                                        ina_temp.charge.is_full,
+                                        ina_temp.charge.percent);
         }
     }
 
