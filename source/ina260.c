@@ -154,8 +154,8 @@ static int ina260_config(void)
 
     ina260_error_init();
 
-    // time for conversion = 64 * 4.156 + 64 * 8.244 = 797.952 ms
-    data = (INA260_CONF_READ_ONLY | INA260_CONF_AVG_64 | INA260_CONF_VBUSCT_4MS | INA260_CONF_ISHCT_8MS | INA260_CONF_MODE_ALL);
+    // time for conversion = 64 * 1.1 + 64 * 8.244 = 598.016 ms
+    data = (INA260_CONF_READ_ONLY | INA260_CONF_AVG_64 | INA260_CONF_VBUSCT_1MS | INA260_CONF_ISHCT_8MS | INA260_CONF_MODE_ALL);
     status = ina260_write_register(INA260_CONFIG_REG, data);
     ina260_error_inc(status);
 
@@ -169,8 +169,8 @@ static int ina260_is_configured(void)
     uint16_t result = 0;
 
     ina260_error_init();
-    // time for conversion = 64 * 4.156 + 64 * 8.244 = 797.952 ms
-    result = (INA260_CONF_READ_ONLY | INA260_CONF_AVG_64 | INA260_CONF_VBUSCT_4MS | INA260_CONF_ISHCT_8MS | INA260_CONF_MODE_ALL);
+    // time for conversion = 64 * 1.1 + 64 * 8.244 = 598.016 ms
+    result = (INA260_CONF_READ_ONLY | INA260_CONF_AVG_64 | INA260_CONF_VBUSCT_1MS | INA260_CONF_ISHCT_8MS | INA260_CONF_MODE_ALL);
     status = ina260_read_register(INA260_CONFIG_REG, &data);
     if (status == kStatus_Success)
         if (data != result)

@@ -210,7 +210,6 @@ static void serial_mode_slave_routine(uint32_t port)
         if (xSemaphoreTake(lpuart_event[port], portMAX_DELAY) == pdTRUE)
         {
             modbus_rtu_read(port, &mb_data);
-            len = modbus_rtu_response(&mb_data);
 
             ReaderLock(ina260_lock);
             ina_temp = ina;
@@ -228,6 +227,7 @@ static void serial_mode_slave_routine(uint32_t port)
             data[5] = (GPIO_PinRead(GPIO2, 30U) == 0) ? true : false;
             data[6] = (GPIO_PinRead(GPIO1, 15U) == 0) ? true : false;
 
+            len = modbus_rtu_response(&mb_data);
             if (len)
             {
                 xfer[port].tx.data = edma_buff[port].tx;

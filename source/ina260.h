@@ -16,7 +16,7 @@
 
 #define INA260_CONF_READ_ONLY   (6 << 12)
 #define INA260_CONF_AVG_64      (3 << 9)
-#define INA260_CONF_VBUSCT_4MS  (6 << 6)
+#define INA260_CONF_VBUSCT_1MS  (4 << 6)
 #define INA260_CONF_ISHCT_8MS   (7 << 3)
 #define INA260_CONF_MODE_ALL    (7 << 0)
 
@@ -37,7 +37,7 @@
 #define INA260_I2C_TRY_MAX          5
 #define INA260_INTERVAL_TIMEOUT     2000
 #define INA260_CHECK_TIMEOUT        10
-#define INA260_ROUTINE_DELAY        800
+#define INA260_ROUTINE_DELAY        600
 
 #define INA260_DEF_CAPACITY        (24000.0)
 

@@ -144,11 +144,7 @@ void tcp_server_routine(int listen_sock)
                 continue;
             }
             modbus_tcp_read(&mb_data);
-            len = modbus_tcp_response(&mb_data);
-            if (len)
-                sock_state = SOCK_WRITE;
-            break;
-        case SOCK_WRITE:
+
             ReaderLock(ina260_lock);
             ina_temp = ina;
             ReaderUnlock(ina260_lock);
@@ -165,6 +161,11 @@ void tcp_server_routine(int listen_sock)
             data[5] = (GPIO_PinRead(GPIO2, 30U) == 0) ? true : false;
             data[6] = (GPIO_PinRead(GPIO1, 15U) == 0) ? true : false;
 
+            len = modbus_tcp_response(&mb_data);
+            if (len)
+                sock_state = SOCK_WRITE;
+            break;
+        case SOCK_WRITE:
             nbr = write(client_sock, tcp_tx_buff, len);
             if (nbr < 0)
             {
