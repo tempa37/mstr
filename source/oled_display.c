@@ -18,7 +18,6 @@
 #include "ina260.h"
 #include "settings.h"
 #include "read_write_lock.h"
-#include "adc_channel.h"
 
 #define TRANSFER_SIZE   (OLED_WIDTH * OLED_HEIGHT * 2)
 
@@ -27,7 +26,6 @@ static uint8_t image_buffer[TRANSFER_SIZE];
 SemaphoreHandle_t lpspi_event = NULL;
 
 extern ReadWriteLock_t *ina260_lock;
-extern ReadWriteLock_t *adc_lock;
 
 /*!
  * @brief LPSPI1 Transfer Callback
@@ -407,6 +405,7 @@ static void oled_display_set_charge_val(bool charge, bool full, uint8_t value)
     char buffer[16] = {0};
     uint16_t color;
     uint8_t width;
+    uint8_t sub_value;
 
     Paint_ClearWindows(8, 8, 63, 24, BLACK);
     Paint_ClearWindows(80, 8, 120, 24, BLACK);
@@ -432,7 +431,8 @@ static void oled_display_set_charge_val(bool charge, bool full, uint8_t value)
             color = RED;
     }
 
-    Paint_DrawRectangle(9, 9, percent[value / 10], 24, color, DOT_PIXEL_1X1, DRAW_FILL_FULL);
+    sub_value = (value % 10) / 2;
+    Paint_DrawRectangle(9, 9, percent[value / 10] + sub_value, 24, color, DOT_PIXEL_1X1, DRAW_FILL_FULL);
 }
 
 static void oled_display_set_input_type(bool battery)
@@ -449,19 +449,29 @@ static void oled_display_set_input_type(bool battery)
     }
 }
 
-static void oled_display_set_params(float voltage, float current)
+static void oled_display_set_params(float voltage, float current, bool error)
 {
     char buffer[16] = {0};
 
-    Paint_ClearWindows(55, 70, 90, 82, BLACK);
-    Paint_ClearWindows(55, 84, 90, 96, BLACK);
+    Paint_ClearWindows(6, 70, 90, 82, BLACK);
+    Paint_ClearWindows(6, 84, 90, 96, BLACK);
 
-    sprintf(buffer, "%.1f В", voltage);
-    Paint_DrawString_EN(55, 70, buffer, &Courier12R, BLACK, WHITE);
+    if (!error)
+    {
+        Paint_DrawString_EN(6, 70, "Uвых = ", &Courier12R, BLACK, WHITE);
+        Paint_DrawString_EN(6, 84, "Iвых = ", &Courier12R, BLACK, WHITE);
 
-    memset(buffer, 0, sizeof(buffer));
-    sprintf(buffer, "%.1f А", current);
-    Paint_DrawString_EN(55, 84, buffer, &Courier12R, BLACK, WHITE);
+        sprintf(buffer, "%.1f В", voltage);
+        Paint_DrawString_EN(55, 70, buffer, &Courier12R, BLACK, WHITE);
+
+        memset(buffer, 0, sizeof(buffer));
+        sprintf(buffer, "%.1f А", current);
+        Paint_DrawString_EN(55, 84, buffer, &Courier12R, BLACK, WHITE);
+    }
+    else
+    {
+        Paint_DrawString_EN(33, 80, "ОШИБКА", &Courier16R, BLACK, RED);
+    }
 }
 
 static void oled_display_set_calibr(bool calibr)
@@ -524,20 +534,21 @@ static void oled_display_set_screen_init(uint8_t *image)
 
     Paint_DrawRectangle(1, 1, 128, 128, WHITE, DOT_PIXEL_1X1, DRAW_FILL_EMPTY);
 
-    Paint_DrawRectangle(6, 6, 66, 26, WHITE, DOT_PIXEL_2X2, DRAW_FILL_EMPTY);
-    Paint_DrawRectangle(67, 10, 72, 23, WHITE, DOT_PIXEL_1X1, DRAW_FILL_FULL);
-
-    Paint_DrawString_EN(6, 70, "Uвых = ", &Courier12R, BLACK, WHITE);
-    Paint_DrawString_EN(6, 84, "Iвых = ", &Courier12R, BLACK, WHITE);
-
     sprintf(ver, "v%s", SOFTWARE_VER);
     Paint_DrawString_EN(100, 115, ver, &Courier10R, BLACK, WHITE);
 }
 
-static void oled_display_set_screen_changes(void)
+static void oled_display_set_screen_clear(uint8_t *image)
+{
+    Paint_NewImage(image, OLED_WIDTH, OLED_HEIGHT, 0, BLACK);
+    Paint_SetScale(65);
+    Paint_SelectImage(image);
+    Paint_ClearWindows(0, 0, OLED_WIDTH, OLED_HEIGHT, BLACK);
+}
+
+static void oled_display_set_screen_one_changes(void)
 {
     ina_struct_t ina_temp;
-    adc_data_t adc_temp;
     bool rs[2];
     float voltage, current;
 
@@ -545,16 +556,28 @@ static void oled_display_set_screen_changes(void)
     ina_temp = ina;
     ReaderUnlock(ina260_lock);
 
-    ReaderLock(adc_lock);
-    adc_temp = adc_data;
-    ReaderUnlock(adc_lock);
-
     rs[0] = (GPIO_PinRead(GPIO2, 30U) == 0) ? true : false;
     rs[1] = (GPIO_PinRead(GPIO1, 15U) == 0) ? true : false;
 
-    oled_display_set_sys_error(ina_temp.error.error);
+    voltage = INA260_VOLTAGE_FORMAT(ina_temp.load_data.voltage);
+    current = INA260_CURRENT_FORMAT(ina_temp.load_data.current);
+
+    oled_display_set_params(voltage, current, ina_temp.load_error.error);
+    oled_display_set_calibr(false);
+    oled_display_set_rs485(rs[0], rs[1]);
+}
+
+static void oled_display_set_screen_two_changes(void)
+{
+    ina_struct_t ina_temp;
+
+    ReaderLock(ina260_lock);
+    ina_temp = ina;
+    ReaderUnlock(ina260_lock);
+
+    oled_display_set_sys_error(ina_temp.batt_error.error);
     oled_display_set_input_type(!ina_temp.charge.power);
-    if (!ina_temp.error.error)
+    if (!ina_temp.batt_error.error)
     {
         oled_display_set_batt_error(!ina_temp.charge.battery);
         if (ina_temp.charge.battery)
@@ -564,10 +587,6 @@ static void oled_display_set_screen_changes(void)
                                         ina_temp.charge.percent);
         }
     }
-
-    oled_display_set_params(adc_temp.voltage, adc_temp.current);
-    oled_display_set_calibr(false);
-    oled_display_set_rs485(rs[0], rs[1]);
 }
 
 void oled_display_routine(void)
@@ -577,22 +596,33 @@ void oled_display_routine(void)
     while (1)
     {
         oled_display_reinit();
-        oled_display_render(logo_image);
-        oled_display_sleep(OLED_SLEEP_OFF);
-        DELAY_MS(5000);
-
-        oled_display_set_screen_init(image);
-        oled_display_set_screen_changes();
-        oled_display_sleep(OLED_SLEEP_ON);
+        oled_display_set_screen_clear(image);
         oled_display_render(image);
         oled_display_sleep(OLED_SLEEP_OFF);
-        DELAY_MS(1000);
+        DELAY_MS(2000);
 
-        for (int i = 0; i < 10; i++)
+        oled_display_set_screen_init(image);
+        for (int i = 0; i < 3; i++)
         {
-            oled_display_set_screen_changes();
+            oled_display_set_screen_one_changes();
             oled_display_render(image);
-            DELAY_MS(1000);
+            DELAY_MS(700);
         }
+        for (int i = 0; i < 3; i++)
+        {
+            oled_display_set_screen_one_changes();
+            oled_display_set_screen_two_changes();
+            oled_display_render(image);
+            DELAY_MS(700);
+        }
+        oled_display_set_screen_init(image);
+        for (int i = 0; i < 3; i++)
+        {
+            oled_display_set_screen_one_changes();
+            oled_display_render(image);
+            DELAY_MS(700);
+        }
+        oled_display_set_screen_clear(image);
+        oled_display_render(image);
     }
 }

@@ -5,7 +5,8 @@
 
 #define INA260_STACKSIZE   1000
 
-#define INA260_ADDR        0x40
+#define INA260_BATT_ADDR    0x40
+#define INA260_LOAD_ADDR    0x45
 
 #define INA260_CONFIG_REG   0x00
 #define INA260_CURRENT_REG  0x01
@@ -17,6 +18,8 @@
 #define INA260_CONF_READ_ONLY   (6 << 12)
 #define INA260_CONF_AVG_64      (3 << 9)
 #define INA260_CONF_VBUSCT_1MS  (4 << 6)
+#define INA260_CONF_VBUSCT_4MS  (6 << 6)
+#define INA260_CONF_ISHCT_4MS   (6 << 3)
 #define INA260_CONF_ISHCT_8MS   (7 << 3)
 #define INA260_CONF_MODE_ALL    (7 << 0)
 
@@ -24,7 +27,8 @@
 #define INA260_CURR_VOLT_LSB        1.25
 #define INA260_POWER_LSB            10.0
 #define INA260_CURRENT_FORMAT(x)    ((double)(INA260_CURR_VOLT_LSB * (int16_t)(x)) / 1000.0)
-#define INA260_VOLTAGE_FORMAT(x)    ((double)(INA260_CURR_VOLT_LSB * (uint16_t)(x)) / 1000.0 / INA260_CELL_NUM)
+#define INA260_VOLTAGE_FORMAT(x)    ((double)(INA260_CURR_VOLT_LSB * (uint16_t)(x)) / 1000.0)
+#define INA260_VOLT_BATT_FORMAT(x)  ((double)(INA260_CURR_VOLT_LSB * (uint16_t)(x)) / 1000.0 / INA260_CELL_NUM)
 #define INA260_POWER_FORMAT(x)      ((double)(INA260_POWER_LSB * (uint16_t)(x)) / 1000.0)
 
 #define LPI2C1_PERIPHERAL   LPI2C1
@@ -85,8 +89,10 @@ typedef struct ina_info_struct {
 } ina_info_t;
 
 typedef struct ina_struct {
-    ina_data_t data;
-    ina_error_t error;
+    ina_data_t batt_data;
+    ina_data_t load_data;
+    ina_error_t batt_error;
+    ina_error_t load_error;
     ina_charge_t charge;
     ina_info_t info;
 } ina_struct_t;

@@ -11,10 +11,11 @@
 #define FLASH_AREA_SETTINGS_ADDR    0x00300000
 #define FLASH_AREA_CALIBR_ADDR      0x00301000
 #define FLASH_AREA_IDENTITY_ADDR    0x00302000
+#define FLASH_AREA_CHARGE_ADDR      0x00303000
 
-#define DEVICE_NAME         "IMPULS-3"
+#define DEVICE_NAME         "IMPULS-2"
 #define HARDWARE_VER        "2.4"
-#define SOFTWARE_VER        "2.0"
+#define SOFTWARE_VER        "2.1"
 
 #define DEFAULT_IP_ADDR     "192.168.60.1"
 #define DEFAULT_NETMASK     "255.255.255.0"
@@ -78,9 +79,16 @@ typedef struct identity_struct {
     uint8_t mac[2];
 } identity_t;//size = 8 bytes
 
+typedef struct charge_struct {
+    uint16_t key;
+    uint16_t level;
+    uint32_t addr;
+} charge_t;//size = 8 bytes
+
 extern settings_t settings;
 extern calibr_t calibr;
 extern identity_t identity;
+extern charge_t charge;
 
 void settings_init(settings_t *settings);
 int settings_save(settings_t *settings);
@@ -89,5 +97,6 @@ int settings_identity_save(identity_t *identity);
 int settings_reset(void);
 void settings_identity_settings(identity_t *identity, settings_t *settings);
 int settings_set_mac_address(uint8_t (*macAddr)[6]);
+int settings_charge_save(charge_t *charge);
 
 #endif /* _SETTINGS_H_ */

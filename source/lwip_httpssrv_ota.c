@@ -49,7 +49,6 @@
 #include "serial.h"
 #include "tcp_server.h"
 #include "read_write_lock.h"
-#include "adc_channel.h"
 #include "ina260.h"
 /*******************************************************************************
  * Definitions
@@ -155,7 +154,6 @@ const HTTPSRV_SSI_LINK_STRUCT ssi_lnk_tbl[] = {
 
 volatile uint64_t global_tick_counter;
 ReadWriteLock_t *ina260_lock;
-ReadWriteLock_t *adc_lock;
 
 /*******************************************************************************
  * Code
@@ -222,7 +220,6 @@ static int ssi_main_status(HTTPSRV_SSI_PARAM_STRUCT *param)
 {
     char buf[512];
     ina_struct_t ina_temp;
-    adc_data_t adc_temp;
     bool rs[2];
 
     uint64_t uptime = global_tick_counter / 1000;
@@ -230,10 +227,6 @@ static int ssi_main_status(HTTPSRV_SSI_PARAM_STRUCT *param)
     ReaderLock(ina260_lock);
     ina_temp = ina;
     ReaderUnlock(ina260_lock);
-
-    ReaderLock(adc_lock);
-    adc_temp = adc_data;
-    ReaderUnlock(adc_lock);
 
     rs[0] = (GPIO_PinRead(GPIO2, 30U) == 0) ? true : false;
     rs[1] = (GPIO_PinRead(GPIO1, 15U) == 0) ? true : false;
@@ -244,14 +237,15 @@ static int ssi_main_status(HTTPSRV_SSI_PARAM_STRUCT *param)
             "\"hw\":\"%s\",\"sn\":\"%s\",\"uptime\":%llu,"
             "\"chlev\":%u,\"volt\":%.2f,\"curr\":%.2f,"
             "\"rs1\":%u,\"rs2\":%u,"
-            "\"pwr\":%u,\"chg\":%u",
+            "\"pwr\":%u,\"chg\":%u,\"load_err\":%u",
             DEVICE_NAME, settings.network.ip_addr,
             settings.network.ip_mask, settings.network.ip_gtw,
             settings.network.mac, SOFTWARE_VER,
             settings.info.hw_ver, settings.info.sn,
             uptime, ina_temp.info.level,
-            adc_temp.voltage, adc_temp.current, rs[0], rs[1],
-            ina_temp.info.source, ina_temp.info.mode);
+            INA260_VOLTAGE_FORMAT(ina_temp.load_data.voltage),
+            INA260_CURRENT_FORMAT(ina_temp.load_data.current), rs[0], rs[1],
+            ina_temp.info.source, ina_temp.info.mode, ina_temp.load_error.error);
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
@@ -324,10 +318,10 @@ static int ssi_ina260_status(HTTPSRV_SSI_PARAM_STRUCT *param)
     sprintf(buf, "\"config\":\"%04X\",\"current\":%.5f,"
             "\"voltage\":%.5f,\"power\":%.5f,\"cap\":%.1f,"
             "\"calibr\":[%u,%.2f]",
-            ina_temp.data.config,
-            INA260_CURRENT_FORMAT(ina_temp.data.current),
-            INA260_VOLTAGE_FORMAT(ina_temp.data.voltage),
-            INA260_POWER_FORMAT(ina_temp.data.power),
+            ina_temp.batt_data.config,
+            INA260_CURRENT_FORMAT(ina_temp.batt_data.current),
+            INA260_VOLT_BATT_FORMAT(ina_temp.batt_data.voltage),
+            INA260_POWER_FORMAT(ina_temp.batt_data.power),
             ina_temp.charge.capacity, calibr.is_active, calibr.capacity);
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
@@ -1565,24 +1559,6 @@ static void ina260_thread(void *arg)
     vTaskDelete(NULL);
 }
 
-/*!
- * @brief ADC channel function
- */
-static void adc_channel_thread(void *arg)
-{
-    LWIP_UNUSED_ARG(arg);
-
-    adc_channel_init();
-
-    while (1)
-    {
-        adc_channel_routine();
-        vTaskDelay(pdMS_TO_TICKS(1000));
-    }
-
-    vTaskDelete(NULL);
-}
-
 static void reset_routine(uint64_t curr_time)
 {
     static uint64_t reset_prev_time = 0;
@@ -1626,6 +1602,24 @@ static void led_routine(void)
     }
 }
 
+static void charge_save_routine(void)
+{
+    static uint16_t charge_counter = 0;
+    ina_struct_t ina_temp;
+
+    if (charge_counter++ >= 6000)
+    {
+        charge_counter = 0;
+
+        ReaderLock(ina260_lock);
+        ina_temp = ina;
+        ReaderUnlock(ina260_lock);
+
+        charge.level = ina_temp.info.level;
+        settings_charge_save(&charge);
+    }
+}
+
 /*!
  * @brief service function
  */
@@ -1640,6 +1634,7 @@ static void service_thread(void *arg)
         reset_routine(curr_time);
         watchdog_routine();
         led_routine();
+        charge_save_routine();
         vTaskDelay(pdMS_TO_TICKS(100));
     }
 
@@ -1673,7 +1668,6 @@ int main(void)
     NVIC_SetPriority(DMA5_DMA21_IRQn, 8);
 
     NVIC_SetPriority(LPI2C1_IRQn, 7);
-    NVIC_SetPriority(ADC2_IRQn, 10);
 
     IOMUXC_EnableMode(IOMUXC_GPR, kIOMUXC_GPR_ENET1TxClkOutputDir, true);
 
@@ -1701,7 +1695,6 @@ int main(void)
     settings_init(&settings);
 
     ina260_lock = CreateReadWriteLockPreferWriter();
-    adc_lock = CreateReadWriteLockPreferWriter();
 
     PRINTF("Build " __DATE__ " " __TIME__ "\r\n");
     PRINTF("CPU clock frequency = %u Hz\r\n", CLOCK_GetCpuClkFreq());
@@ -1723,9 +1716,6 @@ int main(void)
         LWIP_ASSERT("main(): Task creation failed.", 0);
 
     if (sys_thread_new("ina260", ina260_thread, NULL, INA260_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
-        LWIP_ASSERT("main(): Task creation failed.", 0);
-
-    if (sys_thread_new("adc_channel", adc_channel_thread, NULL, ADC_CHANNEL_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
         LWIP_ASSERT("main(): Task creation failed.", 0);
 
     if (sys_thread_new("service", service_thread, NULL, 256, DEFAULT_THREAD_PRIO) == NULL)

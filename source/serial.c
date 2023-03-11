@@ -15,12 +15,10 @@
 #include "settings.h"
 #include "tcp_server.h"
 #include "read_write_lock.h"
-#include "adc_channel.h"
 #include "ina260.h"
 #include "fsl_gpio.h"
 
 extern ReadWriteLock_t *ina260_lock;
-extern ReadWriteLock_t *adc_lock;
 
 AT_NONCACHEABLE_SECTION_INIT(edma_buff_t edma_buff[2]);
 SemaphoreHandle_t lpuart_event[2];
@@ -183,7 +181,6 @@ static void serial_mode_slave_routine(uint32_t port)
     lpuart_edma_handle_t *handle;
     uint16_t data[7];
     ina_struct_t ina_temp;
-    adc_data_t adc_temp;
 
     mb_data.rx = edma_buff[port].rx;
     mb_data.tx = edma_buff[port].tx;
@@ -215,12 +212,8 @@ static void serial_mode_slave_routine(uint32_t port)
             ina_temp = ina;
             ReaderUnlock(ina260_lock);
 
-            ReaderLock(adc_lock);
-            adc_temp = adc_data;
-            ReaderUnlock(adc_lock);
-
-            data[0] = (uint16_t)(adc_temp.voltage * 1000.0);
-            data[1] = (uint16_t)(adc_temp.current * 1000.0);
+            data[0] = (uint16_t)(INA260_VOLTAGE_FORMAT(ina_temp.load_data.voltage) * 1000.0);
+            data[1] = (uint16_t)(INA260_CURRENT_FORMAT(ina_temp.load_data.current) * 1000.0);
             data[2] = ina_temp.info.level;
             data[3] = ina_temp.info.source;
             data[4] = ina_temp.info.mode;

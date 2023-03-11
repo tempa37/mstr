@@ -130,11 +130,23 @@
                     doc.textContent = status[id] + ' \x25';
                     if (status["chg"] == 3 || status["chg"] == 4)
                         doc.textContent = "-";
-                } else if (id == "volt")
-                    doc.textContent = status[id] + ' В';
-                else if (id == "curr")
-                    doc.textContent = status[id] + ' А';
-                else if (id == "rs1" || id == "rs2") {
+                } else if (id == "volt") {
+                    if (status["load_err"] == 1) {
+                        doc.textContent = "Ошибка";
+                        doc.style.color = "red";
+                    } else {
+                        doc.textContent = status[id] + ' В';
+                        doc.style.color = "#666";
+                    }
+                } else if (id == "curr") {
+                    if (status["load_err"] == 1) {
+                        doc.textContent = "Ошибка";
+                        doc.style.color = "red";
+                    } else {
+                        doc.textContent = status[id] + ' А';
+                        doc.style.color = "#666";
+                    }
+                } else if (id == "rs1" || id == "rs2") {
                     doc.textContent = rs[status[id]];
                     doc.style.color = colr[status[id]];
                 } else if (id == "pwr")
@@ -142,7 +154,9 @@
                 else if (id == "chg") {
                     doc.textContent = chg[status[id]];
                     doc.style.color = color[status[id]];
-                } else
+                } else if (id == "load_err")
+                    return;
+                else
                     doc.textContent = status[id];
             })
         }

@@ -14,12 +14,10 @@
 #include "tcp_server.h"
 #include "modbus.h"
 #include "read_write_lock.h"
-#include "adc_channel.h"
 #include "ina260.h"
 #include "fsl_gpio.h"
 
 extern ReadWriteLock_t *ina260_lock;
-extern ReadWriteLock_t *adc_lock;
 
 static uint8_t tcp_rx_buff[TCP_BUFF_SIZE];
 static uint8_t tcp_tx_buff[TCP_BUFF_SIZE];
@@ -115,7 +113,6 @@ void tcp_server_routine(int listen_sock)
     uint32_t len;
     uint16_t data[7];
     ina_struct_t ina_temp;
-    adc_data_t adc_temp;
 
     recv_tv.tv_sec = 30;
     recv_tv.tv_usec = 0;
@@ -149,12 +146,8 @@ void tcp_server_routine(int listen_sock)
             ina_temp = ina;
             ReaderUnlock(ina260_lock);
 
-            ReaderLock(adc_lock);
-            adc_temp = adc_data;
-            ReaderUnlock(adc_lock);
-
-            data[0] = (uint16_t)(adc_temp.voltage * 1000.0);
-            data[1] = (uint16_t)(adc_temp.current * 1000.0);
+            data[0] = (uint16_t)(INA260_VOLTAGE_FORMAT(ina_temp.load_data.voltage) * 1000.0);
+            data[1] = (uint16_t)(INA260_CURRENT_FORMAT(ina_temp.load_data.current) * 1000.0);
             data[2] = ina_temp.info.level;
             data[3] = ina_temp.info.source;
             data[4] = ina_temp.info.mode;
