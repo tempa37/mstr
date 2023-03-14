@@ -14,7 +14,6 @@
 #include "peripherals.h"
 #include "oled_display.h"
 #include "GUI_paint.h"
-#include "logo.h"
 #include "ina260.h"
 #include "settings.h"
 #include "read_write_lock.h"
