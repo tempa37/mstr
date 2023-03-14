@@ -451,100 +451,6 @@ void LPUART1_init(void) {
 }
 
 /***********************************************************************************************************************
- * ADC2 initialization code
- **********************************************************************************************************************/
-/* clang-format off */
-/* TEXT BELOW IS USED AS SETTING FOR TOOLS *************************************
-instance:
-- name: 'ADC2'
-- type: 'adc_12b1msps_sar'
-- mode: 'ADC_GENERAL'
-- custom_name_enabled: 'false'
-- type_id: 'adc_12b1msps_sar_6a490e886349a7b2b07bed10ce7b299b'
-- functional_group: 'BOARD_InitPeripherals'
-- peripheral: 'ADC2'
-- config_sets:
-  - fsl_adc:
-    - clockConfig:
-      - clockSource: 'kADC_ClockSourceAD'
-      - clockSourceFreq: 'custom:10 MHz'
-      - clockDriver: 'kADC_ClockDriver2'
-      - samplePeriodMode: 'kADC_SamplePeriodShort2Clocks'
-      - enableAsynchronousClockOutput: 'true'
-    - conversionConfig:
-      - resolution: 'kADC_Resolution12Bit'
-      - hardwareAverageMode: 'kADC_HardwareAverageCount8'
-      - enableHardwareTrigger: 'software'
-      - enableHighSpeed: 'false'
-      - enableLowPower: 'false'
-      - enableContinuousConversion: 'false'
-      - enableOverWrite: 'false'
-      - enableDma: 'false'
-    - resultingTime: []
-    - resultCorrection:
-      - doAutoCalibration: 'true'
-      - offset: '0'
-    - hardwareCompareConfiguration:
-      - hardwareCompareMode: 'disabled'
-      - value1: '0'
-      - value2: '0'
-    - enableInterrupt: 'true'
-    - adc_interrupt:
-      - IRQn: 'ADC2_IRQn'
-      - enable_interrrupt: 'enabled'
-      - enable_priority: 'false'
-      - priority: '0'
-      - enable_custom_name: 'false'
-    - adc_channels_config:
-      - 0:
-        - channelNumber: 'IN.2'
-        - channelName: ''
-        - channelGroup: '0'
-        - initializeChannel: 'false'
-        - enableInterruptOnConversionCompleted: 'true'
-      - 1:
-        - channelNumber: 'IN.3'
-        - channelName: ''
-        - channelGroup: '0'
-        - initializeChannel: 'false'
-        - enableInterruptOnConversionCompleted: 'true'
- * BE CAREFUL MODIFYING THIS COMMENT - IT IS YAML SETTINGS FOR TOOLS **********/
-/* clang-format on */
-const adc_config_t ADC2_config = {
-  .enableOverWrite = false,
-  .enableContinuousConversion = false,
-  .enableHighSpeed = false,
-  .enableLowPower = false,
-  .enableLongSample = true,
-  .enableAsynchronousClockOutput = true,
-  .referenceVoltageSource = kADC_ReferenceVoltageSourceAlt0,
-  .samplePeriodMode = kADC_SamplePeriodLong24Clcoks,
-  .clockSource = kADC_ClockSourceAD,
-  .clockDriver = kADC_ClockDriver2,
-  .resolution = kADC_Resolution12Bit
-};
-const adc_channel_config_t ADC2_channels_config[2] = {
-  {
-    .channelNumber = 2U,
-    .enableInterruptOnConversionCompleted = true
-  },
-  {
-    .channelNumber = 3U,
-    .enableInterruptOnConversionCompleted = true
-  }
-};
-static void ADC2_init(void) {
-  /* Initialize ADC2 peripheral. */
-  ADC_Init(ADC2_PERIPHERAL, &ADC2_config);
-  /* Configure ADC2 peripheral to average 8 conversions in one measurement. */
-  ADC_SetHardwareAverageConfig(ADC2_PERIPHERAL, kADC_HardwareAverageCount32);
-  /* Perform ADC2 auto calibration. */
-  ADC_DoAutoCalibration(ADC2_PERIPHERAL);
-  /* Enable interrupt ADC2_IRQn request in the NVIC. */
-  EnableIRQ(ADC2_IRQN);
-}
-
-/***********************************************************************************************************************
  * Initialization functions
  **********************************************************************************************************************/
 void BOARD_InitPeripherals(void)
@@ -558,7 +464,6 @@ void BOARD_InitPeripherals(void)
   LPSPI1_init();
   //LPUART2_init();
   //LPUART1_init();
-  ADC2_init();
 }
 
 /***********************************************************************************************************************

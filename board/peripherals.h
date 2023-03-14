@@ -17,7 +17,6 @@
 #include "fsl_lpspi_edma.h"
 #include "fsl_lpuart.h"
 #include "fsl_lpuart_edma.h"
-#include "fsl_adc.h"
 
 #if defined(__cplusplus)
 extern "C" {
@@ -93,18 +92,6 @@ extern "C" {
 /* Used DMA device. */
 #define LPUART1_TX_DMA_BASEADDR DMA0
 /* BOARD_InitPeripherals defines for ADC2 */
-/* Definition of peripheral ID */
-#define ADC2_PERIPHERAL ADC2
-/* Definition of special channel interconnected with ADC_ETC which takes real channel to be measured from ADC_ETC. */
-#define ADC2_CHANNEL_DRIVEN_BY_ADC_ETC 16U
-/* ADC2 interrupt vector ID (number). */
-#define ADC2_IRQN ADC2_IRQn
-/* ADC2 interrupt handler identifier. */
-#define ADC2_IRQHANDLER ADC2_IRQHandler
-/* Channel 0 (IN.2) conversion control group. */
-#define ADC2_CH0_CONTROL_GROUP 0U
-/* Channel 1 (IN.3) conversion control group. */
-#define ADC2_CH1_CONTROL_GROUP 0U
 
 /***********************************************************************************************************************
  * Global variables
@@ -122,8 +109,6 @@ extern lpuart_config_t LPUART1_config;
 extern edma_handle_t LPUART1_RX_Handle;
 extern edma_handle_t LPUART1_TX_Handle;
 extern lpuart_edma_handle_t LPUART1_LPUART_eDMA_Handle;
-extern const adc_config_t ADC2_config;
-extern const adc_channel_config_t ADC2_channels_config[2];
 
 /***********************************************************************************************************************
  * Callback functions
