@@ -235,7 +235,7 @@ static int ssi_main_status(HTTPSRV_SSI_PARAM_STRUCT *param)
     sprintf(buf, "\"name\":\"%s\",\"ip\":\"%s\",\"mask\":\"%s\","
             "\"gtw\":\"%s\",\"mac\":\"%s\",\"sw\":\"%s\","
             "\"hw\":\"%s\",\"sn\":\"%s\",\"uptime\":%llu,"
-            "\"chlev\":%u,\"volt\":%.2f,\"curr\":%.2f,"
+            "\"chlev\":%u,\"volt\":%.1f,\"curr\":%.1f,"
             "\"rs1\":%u,\"rs2\":%u,"
             "\"pwr\":%u,\"chg\":%u,\"load_err\":%u",
             DEVICE_NAME, settings.network.ip_addr,

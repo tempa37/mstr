@@ -253,6 +253,7 @@ static void ina260_get_charger_state(ina_struct_t *ina)
 {
     double current;
     bool input_power;
+    static uint8_t charge_full = 0;
 
     ina->charge.battery = true;
     ina->charge.is_full = false;
@@ -270,7 +271,17 @@ static void ina260_get_charger_state(ina_struct_t *ina)
         {
             ina->charge.charge = true;
             if (current <= INA260_IBAT_CHARGE_FULL)
-                ina->charge.is_full = true;
+            {
+                if (charge_full++ >= 3)
+                {
+                    charge_full = 0;
+                    ina->charge.is_full = true;
+                }
+            }
+            else
+            {
+                charge_full = 0;
+            }
         }
     }
 
