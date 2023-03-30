@@ -39,7 +39,7 @@ void BOARD_InitBootPins(void);
 
 #define BOARD_INITPINS_IOMUXC_GPR_GPR26_GPIO_MUX1_GPIO_SEL_MASK 0xC20CU /*!< GPIO1 and GPIO6 share same IO MUX function, GPIO_MUX1 selects one GPIO function: affected bits mask */
 #define BOARD_INITPINS_IOMUXC_GPR_GPR27_GPIO_MUX2_GPIO_SEL_MASK 0x40008004U /*!< GPIO2 and GPIO7 share same IO MUX function, GPIO_MUX2 selects one GPIO function: affected bits mask */
-#define BOARD_INITPINS_IOMUXC_GPR_GPR28_GPIO_MUX3_GPIO_SEL_MASK 0x03000FU /*!< GPIO3 and GPIO8 share same IO MUX function, GPIO_MUX3 selects one GPIO function: affected bits mask */
+#define BOARD_INITPINS_IOMUXC_GPR_GPR28_GPIO_MUX3_GPIO_SEL_MASK 0x0403000FU /*!< GPIO3 and GPIO8 share same IO MUX function, GPIO_MUX3 selects one GPIO function: affected bits mask */
 
 /* GPIO_AD_B0_13 (coord L14), UART1_RXD */
 /* Routed pin properties */
@@ -364,6 +364,20 @@ void BOARD_InitBootPins(void);
 #define BOARD_INITPINS_SYSLED_PORT                                         GPIO1   /*!< PORT peripheral base pointer */
 #define BOARD_INITPINS_SYSLED_PIN                                             9U   /*!< PORT pin number */
 #define BOARD_INITPINS_SYSLED_PIN_MASK                                (1U << 9U)   /*!< PORT pin mask */
+
+/* GPIO_EMC_40 (coord A7), ENET_MDC */
+/* Routed pin properties */
+#define BOARD_INITPINS_HLK_RST_PERIPHERAL                                  GPIO3   /*!< Peripheral name */
+#define BOARD_INITPINS_HLK_RST_SIGNAL                                    gpio_io   /*!< Signal name */
+#define BOARD_INITPINS_HLK_RST_CHANNEL                                       26U   /*!< Signal channel */
+
+/* Symbols to be used with GPIO driver */
+#define BOARD_INITPINS_HLK_RST_GPIO                                        GPIO3   /*!< GPIO peripheral base pointer */
+#define BOARD_INITPINS_HLK_RST_GPIO_PIN                                      26U   /*!< GPIO pin number */
+#define BOARD_INITPINS_HLK_RST_GPIO_PIN_MASK                         (1U << 26U)   /*!< GPIO pin mask */
+#define BOARD_INITPINS_HLK_RST_PORT                                        GPIO3   /*!< PORT peripheral base pointer */
+#define BOARD_INITPINS_HLK_RST_PIN                                           26U   /*!< PORT pin number */
+#define BOARD_INITPINS_HLK_RST_PIN_MASK                              (1U << 26U)   /*!< PORT pin mask */
 
 /*!
  * @brief Configures pin routing and optionally pin electrical features.

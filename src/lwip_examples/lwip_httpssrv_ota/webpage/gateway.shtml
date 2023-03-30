@@ -13,8 +13,8 @@
         <table style="width: 100%">
             <tr>
                 <th class="tbl">Параметры</th>
-                <th class="tbl">RS-485 1</th>
-                <th class="tbl">RS-485 2</th>
+                <th class="tbl">RS-485</th>
+                <th class="tbl" style="display: none">RS-485 2</th>
             </tr>
             <tr>
                 <td class="tbl"><span style="font-weight:bold">Режим работы</span></td>
@@ -26,7 +26,7 @@
                         <option value="rtu">Modbus RTU Slave</option>
                     </select>
                 </td>
-                <td align="center">
+                <td align="center" style="display: none">
                     <select id="mode_2" name="mode_2">
                         <option value="tcprtu">Modbus TCP/RTU</option>
                         <option value="rtutcp">Modbus RTU over TCP</option>
@@ -38,10 +38,10 @@
             <tr>
                 <td class="tbl"><span style="font-weight:bold">Сетевой порт</span></td>
                 <td align="center">
-                    <input type="number" id="port_1" name="port_1" value="501" min="500" max="999" style="width: 60px;"></input>
+                    <input type="number" id="port_1" name="port_1" value="502" min="501" max="999" style="width: 60px;"></input>
                 </td>
-                <td align="center">
-                    <input type="number" id="port_2" name="port_2" value="502" min="500" max="999" style="width: 60px;"></input>
+                <td align="center" style="display: none">
+                    <input type="number" id="port_2" name="port_2" value="502" min="501" max="999" style="width: 60px;"></input>
                 </td>
             </tr>
             <tr>
@@ -49,7 +49,7 @@
                 <td align="center">
                     <input type="number" id="time_1" name="time_1" value="5" min="1" max="99" style="width: 60px;"></input>
                 </td>
-                <td align="center">
+                <td align="center" style="display: none">
                     <input type="number" id="time_2" name="time_2" value="5" min="1" max="99" style="width: 60px;"></input>
                 </td>
             </tr>
@@ -58,7 +58,7 @@
                 <td align="center">
                     <input type="number" id="resp_1" name="resp_1" value="1000" min="100" max="5000" step="100" style="width: 60px;"></input>
                 </td>
-                <td align="center">
+                <td align="center" style="display: none">
                     <input type="number" id="resp_2" name="resp_2" value="1000" min="100" max="5000" step="100" style="width: 60px;"></input>
                 </td>
             </tr>
@@ -67,13 +67,13 @@
                 <td align="center">
                     <input type="number" id="id_1" name="id_1" value="1" min="1" max="254" style="width: 60px;"></input>
                 </td>
-                <td align="center">
+                <td align="center" style="display: none">
                     <input type="number" id="id_2" name="id_2" value="1" min="1" max="254" style="width: 60px;"></input>
                 </td>
             </tr>
         </table>
         <br></br>
-        <input value="Отмена" type="reset"></input>
+        <input value="Сбросить" type="reset"></input>
         <input value="Применить" type="submit"></input>
     </form>
 

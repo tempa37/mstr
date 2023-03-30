@@ -18,14 +18,15 @@
       <generate_registers_defines>false</generate_registers_defines>
    </preferences>
    <tools>
-      <pins name="Pins" version="12.0" enabled="true" update_project_code="true">
+      <pins name="Pins" version="13.0" enabled="true" update_project_code="true">
          <generated_project_files>
             <file path="board/pin_mux.c" update_enabled="true"/>
             <file path="board/pin_mux.h" update_enabled="true"/>
          </generated_project_files>
          <pins_profile>
-            <processor_version>12.0.1</processor_version>
+            <processor_version>13.0.1</processor_version>
             <pin_labels>
+               <pin_label pin_num="A7" pin_signal="GPIO_EMC_40" label="ENET_MDC" identifier="ENET_MDC;HILINK_RST;HLK_RST"/>
                <pin_label pin_num="E8" pin_signal="GPIO_B0_02" label="LCDIF_HSYNC" identifier="LCDIF_HSYNC;SOFT_RESET"/>
                <pin_label pin_num="E11" pin_signal="GPIO_B0_15" label="LCDIF_D11/BT_CFG[11]" identifier="LCDIF_D11;WDOG"/>
                <pin_label pin_num="C14" pin_signal="GPIO_B1_14" label="SD0_VSELECT" identifier="SD0_VSELECT;RS2_INPUT"/>
@@ -411,7 +412,7 @@
                   <pin peripheral="GPIO3" signal="gpio_io, 03" pin_num="M4" pin_signal="GPIO_SD_B1_03">
                      <pin_features>
                         <pin_feature name="identifier" value="EN1"/>
-                        <pin_feature name="direction" value="OUTPUT"/>
+                        <pin_feature name="direction" value="INPUT"/>
                         <pin_feature name="pull_up_down_config" value="Pull_Up_100K_Ohm"/>
                         <pin_feature name="pull_keeper_select" value="Pull"/>
                         <pin_feature name="drive_strength" value="R0_5"/>
@@ -456,17 +457,28 @@
                         <pin_feature name="slew_rate" value="Fast"/>
                      </pin_features>
                   </pin>
+                  <pin peripheral="GPIO3" signal="gpio_io, 26" pin_num="A7" pin_signal="GPIO_EMC_40">
+                     <pin_features>
+                        <pin_feature name="identifier" value="HLK_RST"/>
+                        <pin_feature name="direction" value="OUTPUT"/>
+                        <pin_feature name="gpio_init_state" value="true"/>
+                        <pin_feature name="pull_up_down_config" value="Pull_Up_100K_Ohm"/>
+                        <pin_feature name="pull_keeper_select" value="Pull"/>
+                        <pin_feature name="drive_strength" value="R0_5"/>
+                        <pin_feature name="slew_rate" value="Fast"/>
+                     </pin_features>
+                  </pin>
                </pins>
             </function>
          </functions_list>
       </pins>
-      <clocks name="Clocks" version="10.0" enabled="true" update_project_code="true">
+      <clocks name="Clocks" version="11.0" enabled="true" update_project_code="true">
          <generated_project_files>
             <file path="board/clock_config.c" update_enabled="true"/>
             <file path="board/clock_config.h" update_enabled="true"/>
          </generated_project_files>
          <clocks_profile>
-            <processor_version>12.0.1</processor_version>
+            <processor_version>13.0.1</processor_version>
          </clocks_profile>
          <clock_configurations>
             <clock_configuration name="BOARD_BootClockRUN" id_prefix="" prefix_user_defined="false">
@@ -621,7 +633,7 @@
             <file path="board/dcd.h" update_enabled="true"/>
          </generated_project_files>
          <dcdx_profile>
-            <processor_version>12.0.1</processor_version>
+            <processor_version>13.0.1</processor_version>
             <output_format>c_array</output_format>
          </dcdx_profile>
          <dcdx_configurations>
@@ -762,7 +774,7 @@
             </dcdx_configuration>
          </dcdx_configurations>
       </dcdx>
-      <periphs name="Peripherals" version="11.0" enabled="true" update_project_code="true">
+      <periphs name="Peripherals" version="12.0" enabled="true" update_project_code="true">
          <dependencies>
             <dependency resourceType="SWComponent" resourceId="platform.drivers.lpspi" description="LPSPI Driver not found in the toolchain/IDE project. Project will not compile!" problem_level="2" source="Peripherals">
                <feature name="enabled" evaluation="equal">
@@ -794,23 +806,13 @@
                   <data type="Version">2.5.1</data>
                </feature>
             </dependency>
-            <dependency resourceType="SWComponent" resourceId="platform.drivers.adc_12b1msps_sar" description="ADC Driver not found in the toolchain/IDE project. Project will not compile!" problem_level="2" source="Peripherals">
-               <feature name="enabled" evaluation="equal">
-                  <data type="Boolean">true</data>
-               </feature>
-            </dependency>
-            <dependency resourceType="SWComponent" resourceId="platform.drivers.adc_12b1msps_sar" description="Unsupported version of the ADC Driver in the toolchain/IDE project. Required: ${required_value}, actual: ${actual_value}. Project might not compile correctly." problem_level="1" source="Peripherals">
-               <feature name="version" evaluation="equivalent">
-                  <data type="Version">2.0.0</data>
-               </feature>
-            </dependency>
          </dependencies>
          <generated_project_files>
             <file path="board/peripherals.c" update_enabled="true"/>
             <file path="board/peripherals.h" update_enabled="true"/>
          </generated_project_files>
          <peripherals_profile>
-            <processor_version>12.0.1</processor_version>
+            <processor_version>13.0.1</processor_version>
          </peripherals_profile>
          <functional_groups>
             <functional_group name="BOARD_InitPeripherals" uuid="7cde3dd6-20cd-4102-b1e1-714d2a70ae8c" called_from_default_init="true" id_prefix="" core="core0">
@@ -907,23 +909,11 @@
                         <data type="Version">2.5.0</data>
                      </feature>
                   </dependency>
-                  <dependency resourceType="PeripheralUnifiedSignal" resourceId="ADC2.adc_in.2" description="Signal IN, channel 2 is not routed." problem_level="1" source="Peripherals:BOARD_InitPeripherals">
-                     <feature name="routed" evaluation="">
-                        <data type="Boolean">true</data>
-                     </feature>
-                  </dependency>
-                  <dependency resourceType="PeripheralUnifiedSignal" resourceId="ADC2.adc_in.3" description="Signal IN, channel 3 is not routed." problem_level="1" source="Peripherals:BOARD_InitPeripherals">
-                     <feature name="routed" evaluation="">
-                        <data type="Boolean">true</data>
-                     </feature>
-                  </dependency>
                </dependencies>
                <instances>
                   <instance name="NVIC" uuid="0ee4e7a7-1296-46bf-83e2-5fdad1aedf31" type="nvic" type_id="nvic_57b5eef3774cc60acaede6f5b8bddc67" mode="general" peripheral="NVIC" enabled="true" comment="" custom_name_enabled="false" editing_lock="false">
                      <config_set name="nvic">
-                        <array name="interrupt_table">
-                           <struct name="0"/>
-                        </array>
+                        <array name="interrupt_table"/>
                         <array name="interrupts"/>
                      </config_set>
                   </instance>
@@ -1193,19 +1183,6 @@
                                  </struct>
                                  <setting name="enable_custom_name" value="false"/>
                               </struct>
-                              <setting name="enableTransmit" value="true"/>
-                              <struct name="transmit">
-                                 <setting name="uid" value="1669016553740"/>
-                                 <setting name="eDMAn" value="7"/>
-                                 <setting name="enableTriggerPIT" value="false"/>
-                                 <setting name="init_channel_priority" value="false"/>
-                                 <struct name="edma_channel_Preemption">
-                                    <setting name="enableChannelPreemption" value="false"/>
-                                    <setting name="enablePreemptAbility" value="false"/>
-                                    <setting name="channelPriority" value="0"/>
-                                 </struct>
-                                 <setting name="enable_custom_name" value="false"/>
-                              </struct>
                            </struct>
                            <struct name="transfer">
                               <setting name="enable_custom_handle" value="false"/>
@@ -1217,7 +1194,7 @@
                         </struct>
                      </config_set>
                   </instance>
-                  <instance name="ADC2" uuid="0b4b50de-8fc3-453a-96e0-03d0b823a472" type="adc_12b1msps_sar" type_id="adc_12b1msps_sar_6a490e886349a7b2b07bed10ce7b299b" mode="ADC_GENERAL" peripheral="ADC2" enabled="true" comment="" custom_name_enabled="false" editing_lock="false">
+                  <instance name="ADC2" uuid="0b4b50de-8fc3-453a-96e0-03d0b823a472" type="adc_12b1msps_sar" type_id="adc_12b1msps_sar_6a490e886349a7b2b07bed10ce7b299b" mode="ADC_GENERAL" peripheral="ADC2" enabled="false" comment="" custom_name_enabled="false" editing_lock="false">
                      <config_set name="fsl_adc">
                         <struct name="clockConfig">
                            <setting name="clockSource" value="kADC_ClockSourceAD"/>

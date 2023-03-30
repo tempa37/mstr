@@ -13,6 +13,7 @@ mcu_data: ksdk2_0
 processor_version: 12.0.1
 board: MIMXRT1060-EVK
 pin_labels:
+- {pin_num: A7, pin_signal: GPIO_EMC_40, label: ENET_MDC, identifier: ENET_MDC;HILINK_RST;HLK_RST}
 - {pin_num: E8, pin_signal: GPIO_B0_02, label: LCDIF_HSYNC, identifier: LCDIF_HSYNC;SOFT_RESET}
 - {pin_num: E11, pin_signal: GPIO_B0_15, label: 'LCDIF_D11/BT_CFG[11]', identifier: LCDIF_D11;WDOG}
 - {pin_num: C14, pin_signal: GPIO_B1_14, label: SD0_VSELECT, identifier: SD0_VSELECT;RS2_INPUT}
@@ -107,8 +108,8 @@ BOARD_InitPins:
     pull_keeper_select: Pull, drive_strength: R0_5, slew_rate: Fast}
   - {pin_num: L5, peripheral: GPIO3, signal: 'gpio_io, 00', pin_signal: GPIO_SD_B1_00, identifier: BUT2, direction: INPUT, pull_up_down_config: Pull_Up_100K_Ohm,
     pull_keeper_select: Pull, drive_strength: R0_5, slew_rate: Fast}
-  - {pin_num: M4, peripheral: GPIO3, signal: 'gpio_io, 03', pin_signal: GPIO_SD_B1_03, identifier: EN1, direction: OUTPUT, pull_up_down_config: Pull_Up_100K_Ohm,
-    pull_keeper_select: Pull, drive_strength: R0_5, slew_rate: Fast}
+  - {pin_num: M4, peripheral: GPIO3, signal: 'gpio_io, 03', pin_signal: GPIO_SD_B1_03, identifier: EN1, direction: INPUT, pull_up_down_config: Pull_Up_100K_Ohm, pull_keeper_select: Pull,
+    drive_strength: R0_5, slew_rate: Fast}
   - {pin_num: M3, peripheral: GPIO3, signal: 'gpio_io, 02', pin_signal: GPIO_SD_B1_02, identifier: EN2, direction: OUTPUT, pull_up_down_config: Pull_Up_100K_Ohm,
     pull_keeper_select: Pull, drive_strength: R0_5, slew_rate: Fast}
   - {pin_num: E8, peripheral: GPIO2, signal: 'gpio_io, 02', pin_signal: GPIO_B0_02, identifier: SOFT_RESET, direction: INPUT, pull_up_down_config: Pull_Up_100K_Ohm,
@@ -117,6 +118,8 @@ BOARD_InitPins:
     drive_strength: R0_5, slew_rate: Fast}
   - {pin_num: F14, peripheral: GPIO1, signal: 'gpio_io, 09', pin_signal: GPIO_AD_B0_09, direction: OUTPUT, pull_up_down_config: Pull_Up_100K_Ohm, drive_strength: R0_5,
     slew_rate: Fast}
+  - {pin_num: A7, peripheral: GPIO3, signal: 'gpio_io, 26', pin_signal: GPIO_EMC_40, identifier: HLK_RST, direction: OUTPUT, gpio_init_state: 'true', pull_up_down_config: Pull_Up_100K_Ohm,
+    pull_keeper_select: Pull, drive_strength: R0_5, slew_rate: Fast}
  * BE CAREFUL MODIFYING THIS COMMENT - IT IS YAML SETTINGS FOR TOOLS ***********
  */
 
@@ -255,6 +258,15 @@ void BOARD_InitPins(void) {
   /* Initialize GPIO functionality on GPIO_SD_B0_05 (pin J2) */
   GPIO_PinInit(GPIO3, 17U, &OLED_RST_config);
 
+  /* GPIO configuration of HLK_RST on GPIO_EMC_40 (pin A7) */
+  gpio_pin_config_t HLK_RST_config = {
+      .direction = kGPIO_DigitalOutput,
+      .outputLogic = 1U,
+      .interruptMode = kGPIO_NoIntmode
+  };
+  /* Initialize GPIO functionality on GPIO_EMC_40 (pin A7) */
+  GPIO_PinInit(GPIO3, 26U, &HLK_RST_config);
+
   IOMUXC_SetPinMux(IOMUXC_GPIO_AD_B0_02_GPIO1_IO02, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_AD_B0_03_GPIO1_IO03, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_AD_B0_09_GPIO1_IO09, 0U); 
@@ -285,6 +297,7 @@ void BOARD_InitPins(void) {
   IOMUXC_SetPinMux(IOMUXC_GPIO_B1_10_ENET_REF_CLK, 1U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_B1_11_ENET_RX_ER, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_B1_14_GPIO2_IO30, 0U); 
+  IOMUXC_SetPinMux(IOMUXC_GPIO_EMC_40_GPIO3_IO26, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_SD_B0_00_LPSPI1_SCK, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_SD_B0_01_LPSPI1_PCS0, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_SD_B0_02_LPSPI1_SDO, 0U); 
@@ -333,6 +346,7 @@ void BOARD_InitPins(void) {
   IOMUXC_SetPinConfig(IOMUXC_GPIO_B1_10_ENET_REF_CLK, 0x31U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_B1_11_ENET_RX_ER, 0xB0E9U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_B1_14_GPIO2_IO30, 0xB0A9U); 
+  IOMUXC_SetPinConfig(IOMUXC_GPIO_EMC_40_GPIO3_IO26, 0xB0A9U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_SD_B0_04_GPIO3_IO16, 0xB0A9U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_SD_B0_05_GPIO3_IO17, 0xB0A9U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_SD_B1_00_GPIO3_IO00, 0xB0A9U); 

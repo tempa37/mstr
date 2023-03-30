@@ -154,6 +154,7 @@ const HTTPSRV_SSI_LINK_STRUCT ssi_lnk_tbl[] = {
 
 volatile uint64_t global_tick_counter;
 ReadWriteLock_t *ina260_lock;
+volatile static bool hlk_flag = false;
 
 /*******************************************************************************
  * Code
@@ -1207,7 +1208,8 @@ static int cgi_restart(HTTPSRV_CGI_REQ_STRUCT *param)
             }
             else if (strncmp(buffer, "wifi", 4) == 0)
             {
-                PRINTF("Wi-Fi reset\r\n");
+                GPIO_PinWrite(GPIO3, 26U, 0U);
+                hlk_flag = true;
             }
 
             if (reboot)
@@ -1620,6 +1622,24 @@ static void charge_save_routine(void)
     }
 }
 
+static void hlk_reset_routine(void)
+{
+    static uint16_t hlk_counter = 0;
+
+    if (hlk_flag)
+    {
+        if (hlk_counter++ >= 100)
+        {
+            hlk_flag = false;
+            GPIO_PinWrite(GPIO3, 26U, 1U);
+        }
+    }
+    else
+    {
+        hlk_counter = 0;
+    }
+}
+
 /*!
  * @brief service function
  */
@@ -1635,6 +1655,7 @@ static void service_thread(void *arg)
         watchdog_routine();
         led_routine();
         charge_save_routine();
+        hlk_reset_routine();
         vTaskDelay(pdMS_TO_TICKS(100));
     }
 
@@ -1709,8 +1730,8 @@ int main(void)
     if (sys_thread_new("serial_rs1", serial_thread, (void *)RS1, SERIAL_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
         LWIP_ASSERT("main(): Task creation failed.", 0);
 
-    if (sys_thread_new("serial_rs2", serial_thread, (void *)RS2, SERIAL_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
-            LWIP_ASSERT("main(): Task creation failed.", 0);
+    //if (sys_thread_new("serial_rs2", serial_thread, (void *)RS2, SERIAL_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
+    //        LWIP_ASSERT("main(): Task creation failed.", 0);
 
     if (sys_thread_new("tcp_server", tcp_server_thread, NULL, TCP_SERVER_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
         LWIP_ASSERT("main(): Task creation failed.", 0);

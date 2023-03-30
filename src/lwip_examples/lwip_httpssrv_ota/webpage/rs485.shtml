@@ -12,14 +12,14 @@
     <form name="submit" action="rs485.cgi" method="post">
         <table style="width: 100%">
             <tr>
-                <th class="tbl">Номер порта</th>
+                <th class="tbl">Порт</th>
                 <th class="tbl">Скорость</th>
                 <th class="tbl">Биты данных</th>
                 <th class="tbl">Стоп биты</th>
                 <th class="tbl">Четность</th>
             </tr>
             <tr>
-                <td class="tbl"><span style="font-weight:bold">RS-485 1</span></td>
+                <td class="tbl"><span style="font-weight:bold">RS-485</span></td>
                 <td align="center">
                     <select id="bitrate_1" name="bitrate_1">
                         <option value="1200">1200</option>
@@ -52,7 +52,7 @@
                     </select>
                 </td>
             </tr>
-            <tr>
+            <tr style="display: none">
                 <td class="tbl"><span style="font-weight:bold">RS-485 2</span></td>
                 <td align="center">
                     <select id="bitrate_2" name="bitrate_2">
@@ -88,7 +88,7 @@
             </tr>
         </table>
         <br></br>
-        <input value="Отмена" type="reset"></input>
+        <input value="Сбросить" type="reset"></input>
         <input value="Применить" type="submit"></input>
     </form>
 

@@ -78,10 +78,10 @@
             <td align="center"><span id="curr">1 А</span></td>
         </tr>
         <tr>
-            <td class="tbl"><span style="font-weight:bold">Питание RS-1</span></td>
-            <td align="center"><span id="rs1">есть</span></td>
+            <td class="tbl"><span style="font-weight:bold">Питание RS-485</span></td>
+            <td align="center"><span id="rs1">Eсть</span></td>
         </tr>
-        <tr>
+        <tr style="display: none">
             <td class="tbl"><span style="font-weight:bold">Питание RS-2</span></td>
             <td align="center"><span id="rs2">есть</span></td>
         </tr>

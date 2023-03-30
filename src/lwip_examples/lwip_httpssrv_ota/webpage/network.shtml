@@ -34,7 +34,7 @@
             </tr>
         </table>
         <br></br>
-        <input value="Отмена" type="reset"></input>
+        <input value="Сбросить" type="reset"></input>
         <input value="Применить" type="submit"></input>
     </form>
 

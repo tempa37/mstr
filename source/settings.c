@@ -374,8 +374,8 @@ static void settings_set_default(settings_t *settings)
     settings->serial[RS2].stopbits = 1;
     settings->serial[RS2].parity = PARITY_NONE;
 
-    settings->gateway[RS1].mode = MODE_MODBUS_TCP_RTU;
-    settings->gateway[RS1].port = 501;
+    settings->gateway[RS1].mode = MODE_MODBUS_RTU;
+    settings->gateway[RS1].port = 502;
     settings->gateway[RS1].timeout = 5;
     settings->gateway[RS1].response = 2000;
     settings->gateway[RS1].id = 1;

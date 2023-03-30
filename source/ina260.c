@@ -256,7 +256,6 @@ static void ina260_get_charger_state(ina_struct_t *ina)
     static uint8_t charge_full = 0;
 
     ina->charge.battery = true;
-    ina->charge.is_full = false;
     ina->charge.charge = false;
     ina->charge.power = false;
 
@@ -281,6 +280,7 @@ static void ina260_get_charger_state(ina_struct_t *ina)
             else
             {
                 charge_full = 0;
+                ina->charge.is_full = false;
             }
         }
     }

@@ -486,10 +486,10 @@ static void oled_display_set_rs485(bool rs485_1, bool rs485_2)
     Paint_ClearWindows(6, 115, 64, 125, BLACK);
 
     if (rs485_1)
-        Paint_DrawString_EN(6, 115, "RS-1", &Courier10R, BLACK, WHITE);
+        Paint_DrawString_EN(6, 115, "RS-485", &Courier10R, BLACK, WHITE);
 
-    if (rs485_2)
-        Paint_DrawString_EN(40, 115, "RS-2", &Courier10R, BLACK, WHITE);
+    //if (rs485_2)
+    //    Paint_DrawString_EN(40, 115, "RS-2", &Courier10R, BLACK, WHITE);
 }
 
 static void oled_display_set_batt_error(bool error)

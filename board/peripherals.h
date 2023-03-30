@@ -91,7 +91,6 @@ extern "C" {
 #define LPUART1_TX_DMAMUX_BASEADDR DMAMUX
 /* Used DMA device. */
 #define LPUART1_TX_DMA_BASEADDR DMA0
-/* BOARD_InitPeripherals defines for ADC2 */
 
 /***********************************************************************************************************************
  * Global variables

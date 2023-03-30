@@ -12,7 +12,7 @@ static modbus_settings_t mb_set = {
     .slave_id = 0x01,
     .func_code = MODBUS_READ_HOLDING_REGS,
     .reg_addr_start = 0,
-    .reg_num_max = 7
+    .reg_num_max = 6
 };
 
 static uint8_t rtu_id[2] = {0x01, 0x01};
