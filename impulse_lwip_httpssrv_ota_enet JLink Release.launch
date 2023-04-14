@@ -16,6 +16,7 @@
     <stringAttribute key="com.nxp.mcuxpresso.jlink.flash.executable" value="hex"/>
     <booleanAttribute key="com.nxp.mcuxpresso.jlink.flash.halt.target" value="true"/>
     <booleanAttribute key="com.nxp.mcuxpresso.jlink.flash.reset.target" value="true"/>
+    <stringAttribute key="com.nxp.mcuxpresso.segger.SettingsFile" value="${ProjDirPath}/${ConfigName}/${LaunchConfigName} SettingsFile.jlink"/>
     <stringAttribute key="com.nxp.mcuxpresso.segger.auto.startup" value="auto"/>
     <stringAttribute key="com.nxp.mcuxpresso.segger.device" value="MIMXRT1062xxx6A"/>
     <stringAttribute key="com.nxp.mcuxpresso.segger.endian" value="little"/>
@@ -31,7 +32,7 @@
     <stringAttribute key="com.nxp.mcuxpresso.segger.select" value="USB=175102044"/>
     <stringAttribute key="com.nxp.mcuxpresso.segger.silent" value="-nosilent"/>
     <stringAttribute key="com.nxp.mcuxpresso.segger.singlerun" value="-singlerun"/>
-    <stringAttribute key="com.nxp.mcuxpresso.segger.speed" value="auto"/>
+    <stringAttribute key="com.nxp.mcuxpresso.segger.speed" value="fixed 50000"/>
     <intAttribute key="com.nxp.mcuxpresso.segger.swoport" value="2332"/>
     <intAttribute key="com.nxp.mcuxpresso.segger.telnetport" value="2333"/>
     <stringAttribute key="com.nxp.mcuxpresso.segger.verify" value="-vd"/>
@@ -71,6 +72,7 @@
     <stringAttribute key="org.eclipse.cdt.dsf.gdb.TRACEPOINT_MODE" value="TP_NORMAL_ONLY"/>
     <booleanAttribute key="org.eclipse.cdt.dsf.gdb.UPDATE_THREADLIST_ON_SUSPEND" value="false"/>
     <intAttribute key="org.eclipse.cdt.launch.ATTR_BUILD_BEFORE_LAUNCH_ATTR" value="2"/>
+    <stringAttribute key="org.eclipse.cdt.launch.DEBUGGER_ID" value="gdb"/>
     <stringAttribute key="org.eclipse.cdt.launch.DEBUGGER_START_MODE" value="remote"/>
     <stringAttribute key="org.eclipse.cdt.launch.PROGRAM_NAME" value="Release\impulse_lwip_httpssrv_ota_enet.axf"/>
     <stringAttribute key="org.eclipse.cdt.launch.PROJECT_ATTR" value="impulse_lwip_httpssrv_ota_enet"/>

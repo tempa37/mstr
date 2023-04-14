@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 #include "fsl_common.h"
+#include "fsl_phyrtl8306.h"
+#include "fsl_phyksz8081.h"
 
 #define IP_ADDRSTRLEN       16
 #define MAC_ADDRSTRLEN      20
@@ -66,6 +68,7 @@ typedef struct settings_struct {
     network_t network;
     serial_t serial[2];
     gateway_t gateway[2];
+    rtl_set_t rtl[3];
 } settings_t;
 
 typedef struct calibr_struct {

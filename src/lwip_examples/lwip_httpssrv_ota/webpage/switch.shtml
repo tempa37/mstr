@@ -1,0 +1,236 @@
+<!DOCTYPE HTML SYSTEM>
+<html>
+
+<head>
+    <title>ИМПУЛЬС-2</title>
+    <meta content="text/html; charset=utf-8" http-equiv=Content-Type>
+    <link rel="stylesheet" type="text/css" href="httpsrv.css">
+</head>
+
+<body onload="window_onload()">
+    <h2>Статус портов коммутатора</h2>
+    <form name="submit" action="switch.cgi" method="post">
+        <table style="width: 100%">
+            <tr>
+                <th class="tbl"></th>
+                <th class="tbl">Порт 1</th>
+                <th class="tbl">Порт 2</th>
+                <th class="tbl">Порт 3</th>
+                <th class="tbl">Wi-Fi</th>
+                <th class="tbl">CPU</th>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">Включен</span></td>
+                <td align="center"><input type="checkbox" id="en_1" name="en_1" value="1"><input type="hidden" name="en_1" value="0"></td>
+                <td align="center"><input type="checkbox" id="en_2" name="en_2" value="1"><input type="hidden" name="en_2" value="0"></td>
+                <td align="center"><input type="checkbox" id="en_3" name="en_3" value="1"><input type="hidden" name="en_3" value="0"></td>
+                <td align="center"><input type="checkbox" id="en_4" disabled="disabled"></td>
+                <td align="center"><input type="checkbox" id="en_5" disabled="disabled"></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">Линк</span></td>
+                <td align="center"><span id="lnk_1">линк</span></td>
+                <td align="center"><span id="lnk_2">линк</span></td>
+                <td align="center"><span id="lnk_3">линк</span></td>
+                <td align="center"><span id="lnk_4">линк</span></td>
+                <td align="center"><span id="lnk_5">линк</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">Автосогласов.</span></td>
+                <td align="center">
+                    <input type="checkbox" id="an_1" name="an_1" value="1" onchange="autoneg(this, 1)">
+                    <input type="hidden" name="an_1" value="0">
+                </td>
+                <td align="center">
+                    <input type="checkbox" id="an_2" name="an_2" value="1" onchange="autoneg(this, 2)">
+                    <input type="hidden" name="an_2" value="0">
+                </td>
+                <td align="center">
+                    <input type="checkbox" id="an_3" name="an_3" value="1" onchange="autoneg(this, 3)">
+                    <input type="hidden" name="an_3" value="0">
+                </td>
+                <td align="center"><input type="checkbox" id="an_4" disabled="disabled"></td>
+                <td align="center"><input type="checkbox" id="an_5" disabled="disabled"></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">Упр. потоком</span></td>
+                <td align="center">
+                    <input type="checkbox" id="pause_1" name="pause_1" value="1">
+                    <input type="hidden" name="pause_1" value="0">
+                </td>
+                <td align="center">
+                    <input type="checkbox" id="pause_2" name="pause_2" value="1">
+                    <input type="hidden" name="pause_2" value="0">
+                </td>
+                <td align="center">
+                    <input type="checkbox" id="pause_3" name="pause_3" value="1">
+                    <input type="hidden" name="pause_3" value="0">
+                </td>
+                <td align="center"><input type="checkbox" id="pause_4" disabled="disabled"></td>
+                <td align="center"><input type="checkbox" id="pause_5" disabled="disabled"></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">Дуплекс</span></td>
+                <td align="center">
+                    <span>
+                        <span id="dpx_1" style="display: inline;">half</span>
+                        <select id="dpxc_1" name="dpxc_1" style="display: none;">
+                            <option value="0">half</option>
+                            <option value="1">full</option>
+                        </select>
+                    </span>
+                </td>
+                <td align="center">
+                    <span>
+                        <span id="dpx_2" style="display: inline;">half</span>
+                        <select id="dpxc_2" name="dpxc_2" style="display: none;">
+                            <option value="0">half</option>
+                            <option value="1">full</option>
+                        </select>
+                    </span>
+                </td>
+                <td align="center">
+                    <span>
+                        <span id="dpx_3" style="display: inline;">half</span>
+                        <select id="dpxc_3" name="dpxc_3" style="display: none;">
+                            <option value="0">half</option>
+                            <option value="1">full</option>
+                        </select>
+                    </span>
+                </td>
+                <td align="center">
+                    <span>
+                        <span id="dpx_4" style="display: inline;">half</span>
+                        <select id="dpxc_4" style="display: none;">
+                            <option value="0">half</option>
+                            <option value="1">full</option>
+                        </select>
+                    </span>
+                </td>
+                <td align="center">
+                    <span>
+                        <span id="dpx_5" style="display: inline;">half</span>
+                        <select id="dpxc_5" style="display: none;">
+                            <option value="0">half</option>
+                            <option value="1">full</option>
+                        </select>
+                    </span>
+                </td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">Скорость</span></td>
+                <td align="center">
+                    <span>
+                        <span id="spd_1" style="display: inline;">10</span>
+                        <select id="spdc_1" name="spdc_1" style="display: none;">
+                            <option value="10">10</option>
+                            <option value="100">100</option>
+                        </select>
+                    </span>
+                </td>
+                <td align="center">
+                    <span>
+                        <span id="spd_2" style="display: inline;">10</span>
+                        <select id="spdc_2" name="spdc_2" style="display: none;">
+                            <option value="10">10</option>
+                            <option value="100">100</option>
+                        </select>
+                    </span>
+                </td>
+                <td align="center">
+                    <span>
+                        <span id="spd_3" style="display: inline;">10</span>
+                        <select id="spdc_3" name="spdc_3" style="display: none;">
+                            <option value="10">10</option>
+                            <option value="100">100</option>
+                        </select>
+                    </span>
+                </td>
+                <td align="center">
+                    <span>
+                        <span id="spd_4" style="display: inline;">10</span>
+                        <select id="spdc_4" style="display: none;">
+                            <option value="10">10</option>
+                            <option value="100">100</option>
+                        </select>
+                    </span>
+                </td>
+                <td align="center">
+                    <span>
+                        <span id="spd_5" style="display: inline;">10</span>
+                        <select id="spdc_5" style="display: none;">
+                            <option value="10">10</option>
+                            <option value="100">100</option>
+                        </select>
+                    </span>
+                </td>
+            </tr>
+        </table>
+        <br></br>
+        <input value="Сбросить" type="reset"></input>
+        <input value="Применить" type="submit"></input>
+    </form>
+
+    <script type="text/javascript">
+        var bool = [false, true];
+        var bool_inverse = [true, false];
+        var duplex = ["half", "full"];
+        var link = ["-", "линк"];
+        var link_style = ["normal", "bold"];
+
+        function gid(id) {
+            return document.getElementById(id);
+        }
+
+        function autoneg(elem, num) {
+            var spd = gid("spd_" + num);
+            var spdc = gid("spdc_" + num);
+            var dpx = gid("dpx_" + num);
+            var dpxc = gid("dpxc_" + num);
+
+            if (elem.checked) {
+                spd.style.display = "inline";
+                spdc.style.display = "none";
+                dpx.style.display = "inline";
+                dpxc.style.display = "none";
+            } else {
+                spd.style.display = "none";
+                spdc.style.display = "inline";
+                dpx.style.display = "none";
+                dpxc.style.display = "inline";
+            }
+        }
+
+        function window_onload() {
+            var status = {
+                <%switch_status%>
+            };
+
+            Object.keys(status).forEach(function(id) {
+                var idx = 0;
+                Object.keys(status[id]).forEach(function(it) {
+                    idx++;
+                    var doc = document.getElementById(id+idx);
+                    if (id == "en_") {
+                        doc.checked = bool_inverse[status[id][it]];
+                    } else if (id == "lnk_") {
+                        doc.textContent = link[status[id][it]];
+                        doc.style.fontWeight = link_style[status[id][it]];
+                    } else if (id == "an_") {
+                        doc.checked = bool[status[id][it]];
+                        autoneg(doc, idx);
+                    } else if (id == "pause_") {
+                        doc.checked = bool[status[id][it]];
+                    } else if (id == "dpx_") {
+                        doc.textContent = duplex[status[id][it]];
+                        gid("dpxc_"+idx).value = status[id][it];
+                    } else if (id == "spd_") {
+                        doc.textContent = status[id][it];
+                        gid("spdc_"+idx).value = status[id][it];
+                    }
+                })
+            })
+        }
+    </script>
+</body>
+</html>

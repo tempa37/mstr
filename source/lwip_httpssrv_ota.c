@@ -50,6 +50,7 @@
 #include "tcp_server.h"
 #include "read_write_lock.h"
 #include "ina260.h"
+
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
@@ -85,6 +86,7 @@ static int cgi_network_settings(HTTPSRV_CGI_REQ_STRUCT *param);
 static int cgi_restart(HTTPSRV_CGI_REQ_STRUCT *param);
 static int cgi_calibr(HTTPSRV_CGI_REQ_STRUCT *param);
 static int cgi_serial_settings(HTTPSRV_CGI_REQ_STRUCT *param);
+static int cgi_switch_settings(HTTPSRV_CGI_REQ_STRUCT *param);
 
 static int ssi_ota_status(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_disabled_input(HTTPSRV_SSI_PARAM_STRUCT *param);
@@ -94,6 +96,7 @@ static int ssi_rs485_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_gateway_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_ina260_status(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_serial_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
+static int ssi_switch_status(HTTPSRV_SSI_PARAM_STRUCT *param);
 
 static bool cgi_get_varval(char *src, char *var_name, char *dst, uint32_t length);
 static void cgi_urldecode(char *url);
@@ -122,6 +125,7 @@ static const HTTPSRV_AUTH_USER_STRUCT extra[] = {
 static const HTTPSRV_AUTH_REALM_STRUCT auth_realms[] = {
     {REALM_TEXT, "/rs485.shtml", HTTPSRV_AUTH_BASIC, users},
     {REALM_TEXT, "/gateway.shtml", HTTPSRV_AUTH_BASIC, users},
+    {REALM_TEXT, "/switch.shtml", HTTPSRV_AUTH_BASIC, users},
     {REALM_TEXT, "/network.shtml", HTTPSRV_AUTH_BASIC, users},
     {REALM_TEXT, "/ota.shtml", HTTPSRV_AUTH_BASIC, users},
     {REALM_TEXT, "/reboot.shtml", HTTPSRV_AUTH_BASIC, users},
@@ -137,6 +141,7 @@ const HTTPSRV_CGI_LINK_STRUCT cgi_lnk_tbl[] = {
     {"restart", cgi_restart},
     {"calibr", cgi_calibr},
     {"serial", cgi_serial_settings},
+    {"switch", cgi_switch_settings},
     {0, 0} // DO NOT REMOVE - last item - end of table
 };
 
@@ -149,6 +154,7 @@ const HTTPSRV_SSI_LINK_STRUCT ssi_lnk_tbl[] = {
     {"gateway_settings", ssi_gateway_settings},
     {"ina260_status", ssi_ina260_status},
     {"serial_settings", ssi_serial_settings},
+    {"switch_status", ssi_switch_status},
     {0, 0} // DO NOT REMOVE - last item - end of table
 };
 
@@ -339,6 +345,30 @@ static int ssi_serial_settings(HTTPSRV_SSI_PARAM_STRUCT *param)
             "\"sn\":\"%s\",\"hw\":\"%s\"",
             identity.mac[0], identity.mac[1],
             settings.info.sn, settings.info.hw_ver);
+
+    HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
+    return (0);
+}
+
+/* Server Side Include callback for switch page status. */
+static int ssi_switch_status(HTTPSRV_SSI_PARAM_STRUCT *param)
+{
+    char buf[256];
+    rtl_stat_t rtl[5];
+
+    memset(buf, 0, sizeof(buf));
+    for (uint32_t i = 0; i < 5; i++)
+        PHY_RTL8306_GetPortStatus(main_mdio_handle, i, &rtl[i]);
+
+    sprintf(buf, "\"en_\":[%u,%u,%u,%u,%u],\"lnk_\":[%u,%u,%u,%u,%u],"
+            "\"an_\":[%u,%u,%u,%u,%u],\"pause_\":[%u,%u,%u,%u,%u],"
+            "\"dpx_\":[%u,%u,%u,%u,%u],\"spd_\":[%u,%u,%u,%u,%u]",
+            rtl[1].en, rtl[2].en, rtl[3].en, rtl[0].en, rtl[4].en,
+            rtl[1].link, rtl[2].link, rtl[3].link, rtl[0].link, rtl[4].link,
+            rtl[1].an, rtl[2].an, rtl[3].an, rtl[0].an, rtl[4].an,
+            rtl[1].pause, rtl[2].pause, rtl[3].pause, rtl[0].pause, rtl[4].pause,
+            rtl[1].duplex, rtl[2].duplex, rtl[3].duplex, rtl[0].duplex, rtl[4].duplex,
+            rtl[1].speed, rtl[2].speed, rtl[3].speed, rtl[0].speed, rtl[4].speed);
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
@@ -1369,6 +1399,77 @@ static int cgi_serial_settings(HTTPSRV_CGI_REQ_STRUCT *param)
     return (response.content_length);
 }
 
+/* Common Gateway Interface callback for switch settings. */
+static int cgi_switch_settings(HTTPSRV_CGI_REQ_STRUCT *param)
+{
+    HTTPSRV_CGI_RES_STRUCT response = {0};
+    response.ses_handle             = param->ses_handle;
+    response.status_code            = HTTPSRV_CODE_OK;
+
+    if (param->request_method == HTTPSRV_REQ_POST)
+    {
+        uint32_t length = 0;
+        uint32_t read;
+        char buffer[CGI_DATA_LENGTH_MAX] = {0};
+        char cgi_data[MIN_BUF_SIZE * 2];
+        char *en[3] = {"en_1", "en_2", "en_3"};
+        char *an[3] = {"an_1", "an_2", "an_3"};
+        char *pause[3] = {"pause_1", "pause_2", "pause_3"};
+        char *dpx[3] = {"dpxc_1", "dpxc_2", "dpxc_3"};
+        char *spd[3] = {"spdc_1", "spdc_2", "spdc_3"};
+
+        length = param->content_length;
+        read = HTTPSRV_cgi_read(param->ses_handle, buffer, (length > sizeof(buffer)) ? sizeof(buffer) : length);
+
+        if (read > 0)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                memset(cgi_data, 0, sizeof(cgi_data));
+                cgi_get_varval(buffer, en[i], cgi_data, sizeof(cgi_data));
+                settings.rtl[i].en = strtoul(cgi_data, NULL, 10);
+
+                memset(cgi_data, 0, sizeof(cgi_data));
+                cgi_get_varval(buffer, an[i], cgi_data, sizeof(cgi_data));
+                settings.rtl[i].an = strtoul(cgi_data, NULL, 10);
+
+                memset(cgi_data, 0, sizeof(cgi_data));
+                cgi_get_varval(buffer, pause[i], cgi_data, sizeof(cgi_data));
+                settings.rtl[i].pause = strtoul(cgi_data, NULL, 10);
+
+                memset(cgi_data, 0, sizeof(cgi_data));
+                cgi_get_varval(buffer, dpx[i], cgi_data, sizeof(cgi_data));
+                settings.rtl[i].duplex = strtoul(cgi_data, NULL, 10);
+
+                memset(cgi_data, 0, sizeof(cgi_data));
+                cgi_get_varval(buffer, spd[i], cgi_data, sizeof(cgi_data));
+                settings.rtl[i].speed = strtoul(cgi_data, NULL, 10);
+            }
+
+            for (uint32_t i = 0; i < 3; i++)
+                PHY_RTL8306_SetPortStatus(main_mdio_handle, i + 1, &settings.rtl[i]);
+        }
+
+        /* Write the response using chunked transmission coding. */
+        response.content_type = HTTPSRV_CONTENT_TYPE_HTML;
+        /* Set content length to -1 to indicate unknown content length. */
+        response.content_length = -1;
+        response.data           = "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0 Transitional//EN\">";
+        response.data_length    = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data        = "<html><head><title>Success</title>";
+        response.data_length = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data        = "<meta http-equiv=\"refresh\" content=\"0; url=switch.shtml\"></head><body></body></html>";
+        response.data_length = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data_length = 0;
+        HTTPSRV_cgi_write(&response);
+    }
+
+    return (response.content_length);
+}
+
 static bool cgi_get_varval(char *src, char *var_name, char *dst, uint32_t length)
 {
     char *name;
@@ -1484,6 +1585,8 @@ static void main_thread(void *arg)
     initNetwork();
 
     http_server_socket_init();
+
+    PHY_RTL8306_InitSwitch(main_mdio_handle, &settings.rtl[0]);
 
     vTaskDelete(NULL);
 }

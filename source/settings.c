@@ -124,7 +124,7 @@ static int32_t flash_read(uint32_t addr, uint32_t *buffer, uint32_t len)
     return 0;
 }
 
-static status_t settings_read_config(settings_t *settings)
+static status_t settings_read_config(settings_t *settings, network_t *net)
 {
     status_t status;
     uint32_t addr;
@@ -146,7 +146,19 @@ static status_t settings_read_config(settings_t *settings)
 
     crc = settings_crc_calc(settings_p);
     if (crc != *crc_p)
-        return kStatus_Fail;
+    {
+        if (*crc_p == 0xFFFF)
+        {
+            return kStatus_Fail;
+        }
+        else
+        {
+            strncpy(net->ip_addr, settings_p->network.ip_addr, IP_ADDRSTRLEN);
+            strncpy(net->ip_mask, settings_p->network.ip_mask, IP_ADDRSTRLEN);
+            strncpy(net->ip_gtw, settings_p->network.ip_gtw, IP_ADDRSTRLEN);
+            return kStatus_OutOfRange;
+        }
+    }
 
     memcpy(settings, buf, sizeof(settings_t));
 
@@ -356,13 +368,22 @@ static status_t settings_charge_erase(void)
     return mflash_drv_sector_erase(FLASH_AREA_CHARGE_ADDR);
 }
 
-static void settings_set_default(settings_t *settings)
+static void settings_set_default(settings_t *settings, network_t *net)
 {
     memset(settings, 0, sizeof(settings_t));
 
-    strcpy(settings->network.ip_addr, DEFAULT_IP_ADDR);
-    strcpy(settings->network.ip_mask, DEFAULT_NETMASK);
-    strcpy(settings->network.ip_gtw, DEFAULT_GATEWAY);
+    if (net == NULL)
+    {
+        strcpy(settings->network.ip_addr, DEFAULT_IP_ADDR);
+        strcpy(settings->network.ip_mask, DEFAULT_NETMASK);
+        strcpy(settings->network.ip_gtw, DEFAULT_GATEWAY);
+    }
+    else
+    {
+        strncpy(settings->network.ip_addr, net->ip_addr, IP_ADDRSTRLEN);
+        strncpy(settings->network.ip_mask, net->ip_mask, IP_ADDRSTRLEN);
+        strncpy(settings->network.ip_gtw, net->ip_gtw, IP_ADDRSTRLEN);
+    }
 
     settings->serial[RS1].baudrate = 9600;
     settings->serial[RS1].databits = 8;
@@ -385,6 +406,15 @@ static void settings_set_default(settings_t *settings)
     settings->gateway[RS2].timeout = 5;
     settings->gateway[RS2].response = 2000;
     settings->gateway[RS2].id = 1;
+
+    for (uint8_t idx = 0; idx < 3; idx++)
+    {
+        settings->rtl[idx].en = 1;
+        settings->rtl[idx].an = 1;
+        settings->rtl[idx].pause = 1;
+        settings->rtl[idx].duplex = 1;
+        settings->rtl[idx].speed = 100;
+    }
 }
 
 static void settings_calibr_default(calibr_t *calibr)
@@ -476,13 +506,19 @@ int settings_set_mac_address(uint8_t (*macAddr)[6])
 void settings_init(settings_t *settings)
 {
     status_t status;
+    network_t net;
+
+    memset(&net, 0, sizeof(network_t));
 
     settings_calibr_init(&calibr);
     settings_identity_init(&identity);
-    status = settings_read_config(settings);
+    status = settings_read_config(settings, &net);
     if (status != kStatus_Success)
     {
-        settings_set_default(settings);
+        if (status == kStatus_OutOfRange)
+            settings_set_default(settings, &net);
+        else
+            settings_set_default(settings, NULL);
     }
     settings_identity_settings(&identity, settings);
     settings_charge_init(&charge);

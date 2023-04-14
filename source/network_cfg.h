@@ -10,6 +10,7 @@
 
 /*${header:start}*/
 #include "fsl_phyksz8081.h"
+#include "fsl_phyrtl8306.h"
 #include "fsl_enet_mdio.h"
 #include "settings.h"
 /*${header:end}*/
@@ -43,7 +44,7 @@
 #define EXAMPLE_MDIO_OPS enet_ops
 
 /* PHY operations. */
-#define EXAMPLE_PHY_OPS phyksz8081_ops
+#define EXAMPLE_PHY_OPS phyksz8081_ops//phyrtl8306_ops
 
 /* Network interface initialization function. */
 #ifndef EXAMPLE_NETIF_INIT_FN
