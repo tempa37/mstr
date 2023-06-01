@@ -2,7 +2,7 @@
 <html>
 
 <head>
-    <title>ИМПУЛЬС-2</title>
+    <title>ПУЛЬСАР</title>
     <meta content="text/html; charset=utf-8" http-equiv=Content-Type>
     <link rel="stylesheet" type="text/css" href="httpsrv.css">
 </head>
@@ -12,23 +12,119 @@
         <h2>Состояние</h2>
         <table style="width: 100%">
             <tr>
-                <th colspan="2" class="tbl">Информация о ЗРУ</th>
+                <th colspan="2" class="tbl">Информация о BQ76930</th>
             </tr>
             <tr>
-                <td class="tbl" width="50%"><span style="font-weight:bold">Конфиг. биты</span></td>
-                <td align="center"><span id="config">0</span></td>
+                <td class="tbl" width="50%"><span style="font-weight:bold">SYS_STAT</span></td>
+                <td align="center"><span id="sys_stat">0</span></td>
             </tr>
             <tr>
-                <td class="tbl"><span style="font-weight:bold">Напряжение</span></td>
-                <td align="center"><span id="voltage">30.0 В</span></td>
+                <td class="tbl"><span style="font-weight:bold">CELLBAL1</span></td>
+                <td align="center"><span id="cellbal1">0</span></td>
             </tr>
             <tr>
-                <td class="tbl"><span style="font-weight:bold">Ток</span></td>
-                <td align="center"><span id="current">3.0 А</span></td>
+                <td class="tbl"><span style="font-weight:bold">CELLBAL2</span></td>
+                <td align="center"><span id="cellbal2">0</span></td>
             </tr>
             <tr>
-                <td class="tbl"><span style="font-weight:bold">Мощность</span></td>
-                <td align="center"><span id="power">90.0 Вт</span></td>
+                <td class="tbl"><span style="font-weight:bold">SYS_CTRL1</span></td>
+                <td align="center"><span id="sys_ctrl1">0</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">SYS_CTRL2</span></td>
+                <td align="center"><span id="sys_ctrl2">0</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">PROTECT1</span></td>
+                <td align="center"><span id="protect1">0</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">PROTECT2</span></td>
+                <td align="center"><span id="protect2">0</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">PROTECT3</span></td>
+                <td align="center"><span id="protect3">0</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">OV_TRIP</span></td>
+                <td align="center"><span id="ov_trip">0</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">UV_TRIP</span></td>
+                <td align="center"><span id="uv_trip">0</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">CC_CFG</span></td>
+                <td align="center"><span id="cc_cfg">0</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">VC1</span></td>
+                <td align="center"><span id="vc1">3.3 В</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">VC2</span></td>
+                <td align="center"><span id="vc2">3.3 В</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">VC3</span></td>
+                <td align="center"><span id="vc3">3.3 В</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">VC4</span></td>
+                <td align="center"><span id="vc4">3.3 В</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">VC5</span></td>
+                <td align="center"><span id="vc5">3.3 В</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">VC6</span></td>
+                <td align="center"><span id="vc6">3.3 В</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">VC7</span></td>
+                <td align="center"><span id="vc7">3.3 В</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">VC8</span></td>
+                <td align="center"><span id="vc8">3.3 В</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">VC9</span></td>
+                <td align="center"><span id="vc9">3.3 В</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">VC10</span></td>
+                <td align="center"><span id="vc10">3.3 В</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">BAT</span></td>
+                <td align="center"><span id="bat">3.3 В</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">BAT_AVG</span></td>
+                <td align="center"><span id="vbat">3.3 В</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">TS1</span></td>
+                <td align="center"><span id="ts1">25 &#8451;</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">TS2</span></td>
+                <td align="center"><span id="ts2">25 &#8451;</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">CC</span></td>
+                <td align="center"><span id="cc">0.3 А</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">ADCGAIN</span></td>
+                <td align="center"><span id="adc_gain">365</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">ADCOFFSET</span></td>
+                <td align="center"><span id="adc_offset">0</span></td>
             </tr>
             <tr>
                 <td class="tbl"><span style="font-weight:bold">Емкость</span></td>
@@ -39,25 +135,31 @@
         <form name="submit" action="calibr.cgi" method="post">
             <input type="submit" name="cancel" value="Выкл. Калибровку"></input>
             <input type="submit" name="calibr" value="Вкл. Калибровку"></input>
+            <input type="submit" name="clear" value="Сброс ошибок"></input>
+            <input type="submit" name="dischg" value="Откл. ключи"></input>
+            <input type="submit" name="enachg" value="Вкл. ключи"></input>
+            <input type="submit" name="ship" value="Хранение"></input>
         </form>
     </div>
 
     <script type="text/javascript">
         function window_onload() {
             var status = {
-                <%ina260_status%>
+                <%bq76930_status%>
             };
 
             Object.keys(status).forEach(function(id) {
                 var doc = document.getElementById(id);
-                if (id == "voltage")
+                if (id == "vc1" || id == "vc2" || id == "vc3" || id == "vc4" ||
+                    id == "vc5" || id == "vc6" || id == "vc7" || id == "vc8" ||
+                    id == "vc9" || id == "vc10" || id == "bat" || id == "vbat")
                     doc.textContent = status[id] + ' В';
-                else if (id == "current")
+                else if (id == "cc")
                     doc.textContent = status[id] + ' А';
-                else if (id == "power")
-                    doc.textContent = status[id] + ' Вт';
                 else if (id == "cap")
                     doc.textContent = status[id] + ' mАh';
+                else if (id == "ts1" || id == "ts2")
+                    doc.textContent = status[id] + " \xB0C";
                 else if (id == "calibr")
                     return;
                 else

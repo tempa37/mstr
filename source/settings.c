@@ -479,7 +479,7 @@ void settings_identity_settings(identity_t *identity, settings_t *settings)
 
     sprintf(settings->info.hw_ver, "%u.%u", identity->hw[1], identity->hw[0]);
     sprintf(settings->info.sn, "%04u", identity->sn);
-    sprintf(settings->network.mac, "00:10:A1:30:%02X:%02X", identity->mac[1], identity->mac[0]);
+    sprintf(settings->network.mac, "00:10:A1:31:%02X:%02X", identity->mac[1], identity->mac[0]);
 }
 
 int settings_set_mac_address(uint8_t (*macAddr)[6])
@@ -496,7 +496,7 @@ int settings_set_mac_address(uint8_t (*macAddr)[6])
     macAddr[0][1] = 0x10;
     macAddr[0][2] = 0xA1;
 
-    macAddr[0][3] = 0x30;
+    macAddr[0][3] = 0x31;
     macAddr[0][4] = identity.mac[1];
     macAddr[0][5] = identity.mac[0];
 

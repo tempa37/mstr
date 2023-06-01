@@ -1,7 +1,7 @@
 ExitOnError 1
 r
 h
-loadfile "D:\RT1061\MCUXPRESSO\impulse_lwip_httpssrv_ota_enet\Release\impulse_lwip_httpssrv_ota_enet_SIGNED.bin" 0x60040000 
+loadfile "D:\RT1061\MCUXPRESSO\pulsar\Release\pulsar_SIGNED.bin" 0x60040000 
 qc
 
 qc

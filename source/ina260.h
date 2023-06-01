@@ -3,10 +3,9 @@
 
 #include "task.h"
 
-#define INA260_STACKSIZE   1000
+#define I2C_STACKSIZE       1000
 
-#define INA260_BATT_ADDR    0x40
-#define INA260_LOAD_ADDR    0x45
+#define INA260_LOAD_ADDR    0x40
 
 #define INA260_CONFIG_REG   0x00
 #define INA260_CURRENT_REG  0x01
@@ -35,17 +34,29 @@
 #define LPI2C1_CLOCK_FREQ   60000000UL
 
 #define INA260_IBAT_CHARGE_FULL     (0.1)
-#define INA260_IBAT_ERROR           (0.002)
+#define INA260_IBAT_ERROR           (0.005)
 
-#define INA260_ERROR_MAX            10
-#define INA260_I2C_TRY_MAX          5
+#define INA260_BATT_ERR_ATTEMPTS    10
+#define INA260_CHG_FULL_ATTEMPTS    10
+
+#define I2C_ERROR_MAX               10
+#define I2C_TRY_MAX                 5
 #define INA260_INTERVAL_TIMEOUT     2000
 #define INA260_CHECK_TIMEOUT        10
-#define INA260_ROUTINE_DELAY        600
+#define INA260_ROUTINE_DELAY        300
 
 #define INA260_DEF_CAPACITY        (24000.0)
 
 #define DELAY_MS(x)         (vTaskDelay(pdMS_TO_TICKS(x)))
+
+#define CRC_KEY                     7
+
+typedef struct bq_ctrl_struct {
+    bool sys_stat_clear;
+    bool sys_ctrl2_on;
+    bool sys_ctrl2_off;
+    bool sys_ctrl1_shut;
+} bq_ctrl_t;
 
 typedef struct ina_data_struct {
     uint16_t config;
@@ -54,20 +65,24 @@ typedef struct ina_data_struct {
     uint16_t power;
 } ina_data_t;
 
-typedef struct ina_error_struct {
+typedef struct bq_data_struct {
+    uint8_t data[55];
+} bq_data_t;
+
+typedef struct i2c_error_struct {
     uint32_t local_cnt;
     uint32_t glob_cnt;
     bool error;
-} ina_error_t;
+} i2c_error_t;
 
-typedef struct ina_charge_struct {
+typedef struct stat_charger_struct {
     float capacity;
     uint8_t percent;
     bool charge;
     bool is_full;
     bool battery;
     bool power;
-} ina_charge_t;
+} stat_charger_t;
 
 typedef enum ina_source_enum {
     INA260_SOURCE_BATT,
@@ -89,11 +104,11 @@ typedef struct ina_info_struct {
 } ina_info_t;
 
 typedef struct ina_struct {
-    ina_data_t batt_data;
+    bq_data_t batt_data;
     ina_data_t load_data;
-    ina_error_t batt_error;
-    ina_error_t load_error;
-    ina_charge_t charge;
+    i2c_error_t batt_error;
+    i2c_error_t load_error;
+    stat_charger_t charge;
     ina_info_t info;
 } ina_struct_t;
 
@@ -105,8 +120,9 @@ typedef enum ina_status_enum {
 } ina_status_t;
 
 extern ina_struct_t ina;
+extern bq_ctrl_t bq_ctrl;
 
-void ina260_init(void);
-void ina260_routine(void);
+void i2c_init(void);
+void i2c_routine(void);
 
 #endif /* _INA260_H_ */

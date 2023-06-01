@@ -405,22 +405,33 @@ static void oled_display_set_charge_val(bool charge, bool full, uint8_t value)
     uint16_t color;
     uint8_t width;
     uint8_t sub_value;
+    int len = 0;
 
     Paint_ClearWindows(8, 8, 63, 24, BLACK);
     Paint_ClearWindows(80, 8, 120, 24, BLACK);
     Paint_ClearWindows(22, 28, 106, 40, BLACK);
 
-    sprintf(buffer, "%u%%", value);
-    Paint_DrawString_EN(80, 8, buffer, &Courier16R, BLACK, WHITE);
-
-    if ((value == 100) && (full == true))
-        Paint_DrawString_EN(36, 28, "заряжено", &Courier12R, BLACK, WHITE);
+    len = sprintf(buffer, "%u%%", value);
+    switch (len) {
+    case 4:
+        Paint_DrawString_EN(80, 8, buffer, &Courier16R, BLACK, WHITE);
+        break;
+    case 3:
+        Paint_DrawString_EN(84, 8, buffer, &Courier16R, BLACK, WHITE);
+        break;
+    default:
+        Paint_DrawString_EN(88, 8, buffer, &Courier16R, BLACK, WHITE);
+        break;
+    }
 
     if (charge)
     {
         color = GREEN;
-        if ((value >= 0) && (value <= 100) && (full == false))
-            Paint_DrawString_EN(22, 28, "идёт зарядка", &Courier12R, BLACK, WHITE);
+
+        if (full)
+            Paint_DrawString_EN(36, 28, "заряжено", &Courier12R, BLACK, WHITE);
+        else
+            Paint_DrawString_EN(46, 28, "заряд", &Courier12R, BLACK, WHITE);
     }
     else
     {
@@ -428,6 +439,8 @@ static void oled_display_set_charge_val(bool charge, bool full, uint8_t value)
             color = WHITE;
         else
             color = RED;
+
+        Paint_DrawString_EN(42, 28, "разряд", &Courier12R, BLACK, WHITE);
     }
 
     sub_value = (value % 10) / 2;
@@ -575,7 +588,7 @@ static void oled_display_set_screen_two_changes(void)
     ReaderUnlock(ina260_lock);
 
     oled_display_set_sys_error(ina_temp.batt_error.error);
-    oled_display_set_input_type(!ina_temp.charge.power);
+    oled_display_set_input_type(!ina_temp.info.source);
     if (!ina_temp.batt_error.error)
     {
         oled_display_set_batt_error(!ina_temp.charge.battery);
@@ -607,7 +620,7 @@ void oled_display_routine(void)
             oled_display_render(image);
             DELAY_MS(700);
         }
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < (3 * 2); i++)
         {
             oled_display_set_screen_one_changes();
             oled_display_set_screen_two_changes();

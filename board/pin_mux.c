@@ -15,6 +15,8 @@ board: MIMXRT1060-EVK
 pin_labels:
 - {pin_num: A7, pin_signal: GPIO_EMC_40, label: ENET_MDC, identifier: ENET_MDC;HILINK_RST;HLK_RST}
 - {pin_num: E8, pin_signal: GPIO_B0_02, label: LCDIF_HSYNC, identifier: LCDIF_HSYNC;SOFT_RESET}
+- {pin_num: C10, pin_signal: GPIO_B0_12, label: 'LCDIF_D8/BT_CFG[8]', identifier: LCDIF_D8;IPS_PWR;IPS_INPUT}
+- {pin_num: D10, pin_signal: GPIO_B0_13, label: 'LCDIF_D9/BT_CFG[9]', identifier: LCDIF_D9;VIP_PWR;VIP_OUTPUT}
 - {pin_num: E11, pin_signal: GPIO_B0_15, label: 'LCDIF_D11/BT_CFG[11]', identifier: LCDIF_D11;WDOG}
 - {pin_num: C14, pin_signal: GPIO_B1_14, label: SD0_VSELECT, identifier: SD0_VSELECT;RS2_INPUT}
 - {pin_num: M11, pin_signal: GPIO_AD_B0_02, label: 'USB_OTG1_PWR/J24[2]', identifier: ENET_RST}
@@ -120,6 +122,10 @@ BOARD_InitPins:
     slew_rate: Fast}
   - {pin_num: A7, peripheral: GPIO3, signal: 'gpio_io, 26', pin_signal: GPIO_EMC_40, identifier: HLK_RST, direction: OUTPUT, gpio_init_state: 'true', pull_up_down_config: Pull_Up_100K_Ohm,
     pull_keeper_select: Pull, drive_strength: R0_5, slew_rate: Fast}
+  - {pin_num: C10, peripheral: GPIO2, signal: 'gpio_io, 12', pin_signal: GPIO_B0_12, identifier: IPS_INPUT, direction: INPUT, pull_up_down_config: Pull_Down_100K_Ohm,
+    pull_keeper_select: Pull, drive_strength: R0_5, slew_rate: Fast}
+  - {pin_num: D10, peripheral: GPIO2, signal: 'gpio_io, 13', pin_signal: GPIO_B0_13, identifier: VIP_OUTPUT, direction: OUTPUT, pull_up_down_config: Pull_Up_100K_Ohm,
+    pull_keeper_select: Pull, drive_strength: R0_5, slew_rate: Fast}
  * BE CAREFUL MODIFYING THIS COMMENT - IT IS YAML SETTINGS FOR TOOLS ***********
  */
 
@@ -185,6 +191,24 @@ void BOARD_InitPins(void) {
   };
   /* Initialize GPIO functionality on GPIO_B0_02 (pin E8) */
   GPIO_PinInit(GPIO2, 2U, &SOFT_RESET_config);
+
+  /* GPIO configuration of IPS_INPUT on GPIO_B0_12 (pin C10) */
+  gpio_pin_config_t IPS_INPUT_config = {
+      .direction = kGPIO_DigitalInput,
+      .outputLogic = 0U,
+      .interruptMode = kGPIO_NoIntmode
+  };
+  /* Initialize GPIO functionality on GPIO_B0_12 (pin C10) */
+  GPIO_PinInit(GPIO2, 12U, &IPS_INPUT_config);
+
+  /* GPIO configuration of VIP_OUTPUT on GPIO_B0_13 (pin D10) */
+  gpio_pin_config_t VIP_OUTPUT_config = {
+      .direction = kGPIO_DigitalOutput,
+      .outputLogic = 0U,
+      .interruptMode = kGPIO_NoIntmode
+  };
+  /* Initialize GPIO functionality on GPIO_B0_13 (pin D10) */
+  GPIO_PinInit(GPIO2, 13U, &VIP_OUTPUT_config);
 
   /* GPIO configuration of WDOG on GPIO_B0_15 (pin E11) */
   gpio_pin_config_t WDOG_config = {
@@ -287,6 +311,8 @@ void BOARD_InitPins(void) {
   IOMUXC_SetPinMux(IOMUXC_GPIO_B0_00_ENET2_MDC, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_B0_01_ENET2_MDIO, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_B0_02_GPIO2_IO02, 0U); 
+  IOMUXC_SetPinMux(IOMUXC_GPIO_B0_12_GPIO2_IO12, 0U); 
+  IOMUXC_SetPinMux(IOMUXC_GPIO_B0_13_GPIO2_IO13, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_B0_15_GPIO2_IO15, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_B1_04_ENET_RX_DATA00, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_B1_05_ENET_RX_DATA01, 0U); 
@@ -336,6 +362,8 @@ void BOARD_InitPins(void) {
   IOMUXC_SetPinConfig(IOMUXC_GPIO_B0_00_ENET2_MDC, 0xB0E9U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_B0_01_ENET2_MDIO, 0xB829U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_B0_02_GPIO2_IO02, 0xB0A9U); 
+  IOMUXC_SetPinConfig(IOMUXC_GPIO_B0_12_GPIO2_IO12, 0x30A9U); 
+  IOMUXC_SetPinConfig(IOMUXC_GPIO_B0_13_GPIO2_IO13, 0xB0A9U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_B0_15_GPIO2_IO15, 0xB0A9U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_B1_04_ENET_RX_DATA00, 0xB0E9U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_B1_05_ENET_RX_DATA01, 0xB0E9U); 

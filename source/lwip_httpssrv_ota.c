@@ -50,6 +50,7 @@
 #include "tcp_server.h"
 #include "read_write_lock.h"
 #include "ina260.h"
+#include "bq76930.h"
 
 /*******************************************************************************
  * Definitions
@@ -94,7 +95,7 @@ static int ssi_main_status(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_network_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_rs485_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_gateway_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
-static int ssi_ina260_status(HTTPSRV_SSI_PARAM_STRUCT *param);
+static int ssi_bq76930_status(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_serial_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_switch_status(HTTPSRV_SSI_PARAM_STRUCT *param);
 
@@ -152,7 +153,7 @@ const HTTPSRV_SSI_LINK_STRUCT ssi_lnk_tbl[] = {
     {"network_settings", ssi_network_settings},
     {"rs485_settings", ssi_rs485_settings},
     {"gateway_settings", ssi_gateway_settings},
-    {"ina260_status", ssi_ina260_status},
+    {"bq76930_status", ssi_bq76930_status},
     {"serial_settings", ssi_serial_settings},
     {"switch_status", ssi_switch_status},
     {0, 0} // DO NOT REMOVE - last item - end of table
@@ -312,24 +313,48 @@ static int ssi_gateway_settings(HTTPSRV_SSI_PARAM_STRUCT *param)
 }
 
 /* Server Side Include callback for INA260 page status. */
-static int ssi_ina260_status(HTTPSRV_SSI_PARAM_STRUCT *param)
+static int ssi_bq76930_status(HTTPSRV_SSI_PARAM_STRUCT *param)
 {
-    char buf[512];
+    char buf[1024];
     ina_struct_t ina_temp;
+    bq_t *bq = (bq_t *)ina_temp.batt_data.data;
 
     ReaderLock(ina260_lock);
     ina_temp = ina;
     ReaderUnlock(ina260_lock);
 
     memset(buf, 0, sizeof(buf));
-    sprintf(buf, "\"config\":\"%04X\",\"current\":%.5f,"
-            "\"voltage\":%.5f,\"power\":%.5f,\"cap\":%.1f,"
-            "\"calibr\":[%u,%.2f]",
-            ina_temp.batt_data.config,
-            INA260_CURRENT_FORMAT(ina_temp.batt_data.current),
-            INA260_VOLT_BATT_FORMAT(ina_temp.batt_data.voltage),
-            INA260_POWER_FORMAT(ina_temp.batt_data.power),
-            ina_temp.charge.capacity, calibr.is_active, calibr.capacity);
+    sprintf(buf, "\"sys_stat\":\"0x%02X\",\"cellbal1\":\"0x%02X\",\"cellbal2\":\"0x%02X\","
+            "\"sys_ctrl1\":\"0x%02X\",\"sys_ctrl2\":\"0x%02X\",\"protect1\":\"0x%02X\","
+            "\"protect2\":\"0x%02X\",\"protect3\":\"0x%02X\",\"ov_trip\":\"0x%02X\",\"uv_trip\":\"0x%02X\","
+            "\"cc_cfg\":\"0x%02X\",\"vc1\":%.3f,\"vc2\":%.3f,\"vc3\":%.3f,\"vc4\":%.3f,"
+            "\"vc5\":%.3f,\"vc6\":%.3f,\"vc7\":%.3f,\"vc8\":%.3f,\"vc9\":%.3f,"
+            "\"vc10\":%.3f,\"bat\":%.3f,\"vbat\":%.3f,\"ts1\":%.1f,\"ts2\":%.1f,"
+            "\"cc\":%.3f,\"adc_gain\":%u,\"adc_offset\":%d,"
+            "\"cap\":%.1f,\"calibr\":[%u,%.2f]",
+            bq->sys_stat, bq->cellbal1, bq->cellbal2, bq->sys_ctrl1,
+            bq->sys_ctrl2, bq->protect1, bq->protect2, bq->protect3,
+            bq->ov_trip, bq->uv_trip, bq->cc_cfg,
+            BQ76930_VCELL(swap_uint16(bq->vc1), swap_uint16(bq->adc_gain), bq->adc_offset),
+            BQ76930_VCELL(swap_uint16(bq->vc2), swap_uint16(bq->adc_gain), bq->adc_offset),
+            BQ76930_VCELL(swap_uint16(bq->vc3), swap_uint16(bq->adc_gain), bq->adc_offset),
+            BQ76930_VCELL(swap_uint16(bq->vc4), swap_uint16(bq->adc_gain), bq->adc_offset),
+            BQ76930_VCELL(swap_uint16(bq->vc5), swap_uint16(bq->adc_gain), bq->adc_offset),
+            BQ76930_VCELL(swap_uint16(bq->vc6), swap_uint16(bq->adc_gain), bq->adc_offset),
+            BQ76930_VCELL(swap_uint16(bq->vc7), swap_uint16(bq->adc_gain), bq->adc_offset),
+            BQ76930_VCELL(swap_uint16(bq->vc8), swap_uint16(bq->adc_gain), bq->adc_offset),
+            BQ76930_VCELL(swap_uint16(bq->vc9), swap_uint16(bq->adc_gain), bq->adc_offset),
+            BQ76930_VCELL(swap_uint16(bq->vc10), swap_uint16(bq->adc_gain), bq->adc_offset),
+            BQ76930_VBAT(swap_uint16(bq->bat), swap_uint16(bq->adc_gain), bq->adc_offset),
+            BQ76930_VBAT_AVG(swap_uint16(bq->bat), swap_uint16(bq->adc_gain), bq->adc_offset),
+            BQ76930_DIE_TEMP(swap_uint16(bq->ts1)), BQ76930_DIE_TEMP(swap_uint16(bq->ts2)),
+            BQ76930_CURRENT_FORMAT(swap_uint16(bq->cc)), swap_uint16(bq->adc_gain),
+            (int8_t)bq->adc_offset, ina_temp.charge.capacity,
+            calibr.is_active, calibr.capacity);
+
+//    for (int i = 0; i < 54; i++)
+//        PRINTF("%u ", ina_temp.batt_data.data[i]);
+//    PRINTF("\r\n");
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
@@ -363,12 +388,12 @@ static int ssi_switch_status(HTTPSRV_SSI_PARAM_STRUCT *param)
     sprintf(buf, "\"en_\":[%u,%u,%u,%u,%u],\"lnk_\":[%u,%u,%u,%u,%u],"
             "\"an_\":[%u,%u,%u,%u,%u],\"pause_\":[%u,%u,%u,%u,%u],"
             "\"dpx_\":[%u,%u,%u,%u,%u],\"spd_\":[%u,%u,%u,%u,%u]",
-            rtl[1].en, rtl[2].en, rtl[3].en, rtl[0].en, rtl[4].en,
-            rtl[1].link, rtl[2].link, rtl[3].link, rtl[0].link, rtl[4].link,
-            rtl[1].an, rtl[2].an, rtl[3].an, rtl[0].an, rtl[4].an,
-            rtl[1].pause, rtl[2].pause, rtl[3].pause, rtl[0].pause, rtl[4].pause,
-            rtl[1].duplex, rtl[2].duplex, rtl[3].duplex, rtl[0].duplex, rtl[4].duplex,
-            rtl[1].speed, rtl[2].speed, rtl[3].speed, rtl[0].speed, rtl[4].speed);
+            rtl[2].en, rtl[1].en, rtl[3].en, rtl[0].en, rtl[4].en,
+            rtl[2].link, rtl[1].link, rtl[3].link, rtl[0].link, rtl[4].link,
+            rtl[2].an, rtl[1].an, rtl[3].an, rtl[0].an, rtl[4].an,
+            rtl[2].pause, rtl[1].pause, rtl[3].pause, rtl[0].pause, rtl[4].pause,
+            rtl[2].duplex, rtl[1].duplex, rtl[3].duplex, rtl[0].duplex, rtl[4].duplex,
+            rtl[2].speed, rtl[1].speed, rtl[3].speed, rtl[0].speed, rtl[4].speed);
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
@@ -1305,6 +1330,22 @@ static int cgi_calibr(HTTPSRV_CGI_REQ_STRUCT *param)
                 calibr.is_active = false;
                 settings_calibr_save(&calibr);
             }
+            else if (strncmp(buffer, "clear", 5) == 0)
+            {
+                bq_ctrl.sys_stat_clear = true;
+            }
+            else if (strncmp(buffer, "dischg", 6) == 0)
+            {
+                bq_ctrl.sys_ctrl2_off = true;
+            }
+            else if (strncmp(buffer, "enachg", 6) == 0)
+            {
+                bq_ctrl.sys_ctrl2_on = true;
+            }
+            else if (strncmp(buffer, "ship", 4) == 0)
+            {
+                bq_ctrl.sys_ctrl1_shut = true;
+            }
         }
 
         /* Write the response using chunked transmission coding. */
@@ -1417,6 +1458,7 @@ static int cgi_switch_settings(HTTPSRV_CGI_REQ_STRUCT *param)
         char *pause[3] = {"pause_1", "pause_2", "pause_3"};
         char *dpx[3] = {"dpxc_1", "dpxc_2", "dpxc_3"};
         char *spd[3] = {"spdc_1", "spdc_2", "spdc_3"};
+        uint32_t port_order[3] = {2, 1, 3};
 
         length = param->content_length;
         read = HTTPSRV_cgi_read(param->ses_handle, buffer, (length > sizeof(buffer)) ? sizeof(buffer) : length);
@@ -1447,7 +1489,7 @@ static int cgi_switch_settings(HTTPSRV_CGI_REQ_STRUCT *param)
             }
 
             for (uint32_t i = 0; i < 3; i++)
-                PHY_RTL8306_SetPortStatus(main_mdio_handle, i + 1, &settings.rtl[i]);
+                PHY_RTL8306_SetPortStatus(main_mdio_handle, port_order[i], &settings.rtl[i]);
         }
 
         /* Write the response using chunked transmission coding. */
@@ -1647,17 +1689,17 @@ static void tcp_server_thread(void *arg)
 }
 
 /*!
- * @brief INA260 function
+ * @brief I2C function
  */
-static void ina260_thread(void *arg)
+static void i2c_thread(void *arg)
 {
     LWIP_UNUSED_ARG(arg);
 
-    ina260_init();
+    i2c_init();
 
     while (1)
     {
-        ina260_routine();
+        i2c_routine();
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
 
@@ -1793,7 +1835,7 @@ int main(void)
 
     NVIC_SetPriority(LPI2C1_IRQn, 7);
 
-    IOMUXC_EnableMode(IOMUXC_GPR, kIOMUXC_GPR_ENET1TxClkOutputDir, true);
+    IOMUXC_EnableMode(IOMUXC_GPR, kIOMUXC_GPR_ENET1RefClkMode, true);
 
     /* ENET_RST */
     GPIO_WritePinOutput(GPIO1, 2, 0);
@@ -1839,7 +1881,7 @@ int main(void)
     if (sys_thread_new("tcp_server", tcp_server_thread, NULL, TCP_SERVER_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
         LWIP_ASSERT("main(): Task creation failed.", 0);
 
-    if (sys_thread_new("ina260", ina260_thread, NULL, INA260_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
+    if (sys_thread_new("i2c", i2c_thread, NULL, I2C_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
         LWIP_ASSERT("main(): Task creation failed.", 0);
 
     if (sys_thread_new("service", service_thread, NULL, 256, DEFAULT_THREAD_PRIO) == NULL)

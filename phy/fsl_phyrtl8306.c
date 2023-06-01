@@ -68,6 +68,8 @@ const phy_operations_t phyrtl8306_ops = {.phyInit            = PHY_RTL8306_Init,
                                          .setLinkSpeedDuplex = PHY_RTL8306_SetLinkSpeedDuplex,
                                          .enableLoopback     = PHY_RTL8306_EnableLoopback};
 
+mdio_handle_t *main_mdio_handle;
+
 /*******************************************************************************
  * Code
  ******************************************************************************/
@@ -80,6 +82,7 @@ status_t PHY_RTL8306_Init(phy_handle_t *handle, const phy_config_t *config)
 
     /* Init MDIO interface. */
     MDIO_Init(handle->mdioHandle);
+    main_mdio_handle = handle->mdioHandle;
 
     /* Assign phy address. */
     handle->phyAddr = config->phyAddr;
@@ -97,7 +100,11 @@ status_t PHY_RTL8306_Init(phy_handle_t *handle, const phy_config_t *config)
 
     if (counter == 0U)
     {
-        return kStatus_Fail;
+        PRINTF("RTL830x switch not found!!!\r\n");
+    }
+    else
+    {
+        PRINTF("RTL830x switch detected!!!\r\n");
     }
 
 #if 0
@@ -466,9 +473,10 @@ status_t PHY_RTL8306_InitSwitch(mdio_handle_t *handle, rtl_set_t *rtl)
 {
     status_t result;
     rtl_set_t rtl_temp;
+    uint32_t port_order[3] = {2, 1, 3};
 
     for (uint32_t i = 0; i < 3; i++)
-        result = PHY_RTL8306_SetPortStatus(handle, i + 1, &rtl[i]);
+        result = PHY_RTL8306_SetPortStatus(handle, port_order[i], &rtl[i]);
 
     rtl_temp.en = 1;
     rtl_temp.an = 1;

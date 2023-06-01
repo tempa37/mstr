@@ -2,7 +2,7 @@
 <html>
 
 <head>
-    <title>ИМПУЛЬС-2</title>
+    <title>ПУЛЬСАР</title>
     <meta content="text/html; charset=utf-8" http-equiv=Content-Type>
     <link rel="stylesheet" type="text/css" href="httpsrv.css">
 </head>
@@ -16,7 +16,7 @@
                     <th colspan="2" class="tbl">Идентификационные параметры</th>
                 </tr>
                 <tr>
-                    <td class="tbl" width="50%"><span style="font-weight:bold">MAC-адрес [ 00:10:A1:30: ]</span></td>
+                    <td class="tbl" width="50%"><span style="font-weight:bold">MAC-адрес [ 00:10:A1:31: ]</span></td>
                     <td align="center">
                         <input type="text" id="mac_1" name="mac_1" value="00" size="2"></input>
                         <span>:</span>

@@ -2,7 +2,7 @@
 <html>
 
 <head>
-    <title>ИМПУЛЬС-2</title>
+    <title>ПУЛЬСАР</title>
     <meta content="text/html; charset=utf-8" http-equiv=Content-Type>
     <link rel="stylesheet" type="text/css" href="httpsrv.css">
 </head>
@@ -15,7 +15,7 @@
         </tr>
         <tr>
             <td class="tbl" width="50%"><span style="font-weight:bold">Имя устройства</span></td>
-            <td align="center"><span id="name">IMPULS-3</span></td>
+            <td align="center"><span id="name">PULSAR</span></td>
         </tr>
         <tr>
             <td class="tbl"><span style="font-weight:bold">IP-адрес</span></td>

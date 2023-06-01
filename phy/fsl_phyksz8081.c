@@ -49,7 +49,7 @@ const phy_operations_t phyksz8081_ops = {.phyInit            = PHY_KSZ8081_Init,
                                          .setLinkSpeedDuplex = PHY_KSZ8081_SetLinkSpeedDuplex,
                                          .enableLoopback     = PHY_KSZ8081_EnableLoopback};
 
-mdio_handle_t *main_mdio_handle;
+//mdio_handle_t *main_mdio_handle;
 
 /*******************************************************************************
  * Code
@@ -63,7 +63,7 @@ status_t PHY_KSZ8081_Init(phy_handle_t *handle, const phy_config_t *config)
 
     /* Init MDIO interface. */
     MDIO_Init(handle->mdioHandle);
-    main_mdio_handle = handle->mdioHandle;
+    //main_mdio_handle = handle->mdioHandle;
 
     /* Assign phy address. */
     handle->phyAddr = config->phyAddr;

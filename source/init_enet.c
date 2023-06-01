@@ -31,7 +31,7 @@
 /* @TEST_ANCHOR */
 
 #ifndef EXAMPLE_BANNER
-#define EXAMPLE_BANNER "IMPULS-3 firmware made by Transmash-Tomsk"
+#define EXAMPLE_BANNER "PULSAR firmware is made by Transmash-Tomsk Ltd."
 #endif
 /*${macro:end}*/
 
