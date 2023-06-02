@@ -1785,6 +1785,32 @@ static void hlk_reset_routine(void)
     }
 }
 
+static void bq76930_ship_mode(uint64_t curr_time)
+{
+    static uint64_t ship_prev_time = 0;
+    static bool ship_flag = false;
+    uint32_t ship_button;
+
+    ship_button = GPIO_PinRead(GPIO1, 0U);
+    if (!ship_button)
+    {
+        if (!ship_flag)
+        {
+            ship_flag = true;
+            ship_prev_time = curr_time;
+        }
+        if ((ship_prev_time != 0) && ((curr_time - ship_prev_time) > 5000))
+        {
+            bq_ctrl.sys_ctrl1_shut = true;
+        }
+    }
+    else
+    {
+        ship_prev_time = 0;
+        ship_flag = false;
+    }
+}
+
 /*!
  * @brief service function
  */
@@ -1801,6 +1827,7 @@ static void service_thread(void *arg)
         led_routine();
         charge_save_routine();
         hlk_reset_routine();
+        bq76930_ship_mode(curr_time);
         vTaskDelay(pdMS_TO_TICKS(100));
     }
 

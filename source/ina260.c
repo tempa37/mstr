@@ -354,6 +354,11 @@ static int bq76930_batt_config(void)
     status = bq76930_write_registers_crc(BQ76930_BATT_ADDR, BQ76930_SYS_CTRL2, &data, 1);
     i2c_error_inc(&ina_batt_err, status);
 
+    // enable
+    data = 0x97;
+    status = bq76930_write_registers_crc(BQ76930_BATT_ADDR, BQ76930_PROTECT1, &data, 1);
+    i2c_error_inc(&ina_batt_err, status);
+
     // for optimal performance
     data = 0x19;
     status = bq76930_write_registers_crc(BQ76930_BATT_ADDR, BQ76930_CC_CFG, &data, 1);
@@ -501,7 +506,7 @@ static void ina260_get_charger_state(ina_struct_t *ina)
     ina->charge.power = false;
 
     current = BQ76930_CURRENT_FORMAT(swap_uint16(bq->cc));
-    input_power = GPIO_PinRead(GPIO2, 12U);
+    input_power = GPIO_PinRead(GPIO2, 28U);
     if (input_power)
     {
         ina->charge.power = true;
@@ -607,7 +612,7 @@ static void ina260_set_err(ina_struct_t *ina)
     ina->info.mode = INA260_MODE_FAULT;
     ina->info.level = 0;
 
-    input_power = GPIO_PinRead(GPIO2, 12U);
+    input_power = GPIO_PinRead(GPIO2, 28U);
     if (input_power)
         ina->info.source = INA260_SOURCE_INPUT;
 }

@@ -31,7 +31,9 @@
                <pin_label pin_num="C10" pin_signal="GPIO_B0_12" label="LCDIF_D8/BT_CFG[8]" identifier="LCDIF_D8;IPS_PWR;IPS_INPUT"/>
                <pin_label pin_num="D10" pin_signal="GPIO_B0_13" label="LCDIF_D9/BT_CFG[9]" identifier="LCDIF_D9;VIP_PWR;VIP_OUTPUT"/>
                <pin_label pin_num="E11" pin_signal="GPIO_B0_15" label="LCDIF_D11/BT_CFG[11]" identifier="LCDIF_D11;WDOG"/>
+               <pin_label pin_num="D13" pin_signal="GPIO_B1_12" label="SD_CD_SW" identifier="SD_CD_SW;IPS_INPUT"/>
                <pin_label pin_num="C14" pin_signal="GPIO_B1_14" label="SD0_VSELECT" identifier="SD0_VSELECT;RS2_INPUT"/>
+               <pin_label pin_num="M14" pin_signal="GPIO_AD_B0_00" label="USB_HOST_OC/J24[10]" identifier="BUT_INPUT"/>
                <pin_label pin_num="M11" pin_signal="GPIO_AD_B0_02" label="USB_OTG1_PWR/J24[2]" identifier="ENET_RST"/>
                <pin_label pin_num="G11" pin_signal="GPIO_AD_B0_03" label="USB_OTG1_OC/J24[1]" identifier="RS2_OUTPUT"/>
                <pin_label pin_num="F14" pin_signal="GPIO_AD_B0_09" label="JTAG_TDI/J21[5]/ENET_RST/J22[5]" identifier="SYSLED"/>
@@ -44,6 +46,7 @@
                <pin_label pin_num="M5" pin_signal="GPIO_SD_B1_01" label="FlexSPI_D2_B" identifier="FlexSPI_D2_B;BUT1"/>
                <pin_label pin_num="M3" pin_signal="GPIO_SD_B1_02" label="FlexSPI_D1_B" identifier="FlexSPI_D1_B;EN2"/>
                <pin_label pin_num="M4" pin_signal="GPIO_SD_B1_03" label="FlexSPI_D0_B" identifier="FlexSPI_D0_B;EN1"/>
+               <pin_label pin_num="K7" pin_signal="PMIC_ON_REQ" label="PMIC_ON_REQ" identifier="PMIC_ON_REQ;VIP_OUTPUT"/>
             </pin_labels>
             <power_domains/>
          </pins_profile>
@@ -470,7 +473,7 @@
                         <pin_feature name="slew_rate" value="Fast"/>
                      </pin_features>
                   </pin>
-                  <pin peripheral="GPIO2" signal="gpio_io, 12" pin_num="C10" pin_signal="GPIO_B0_12">
+                  <pin peripheral="GPIO2" signal="gpio_io, 28" pin_num="D13" pin_signal="GPIO_B1_12">
                      <pin_features>
                         <pin_feature name="identifier" value="IPS_INPUT"/>
                         <pin_feature name="direction" value="INPUT"/>
@@ -480,11 +483,10 @@
                         <pin_feature name="slew_rate" value="Fast"/>
                      </pin_features>
                   </pin>
-                  <pin peripheral="GPIO2" signal="gpio_io, 13" pin_num="D10" pin_signal="GPIO_B0_13">
+                  <pin peripheral="GPIO1" signal="gpio_io, 00" pin_num="M14" pin_signal="GPIO_AD_B0_00">
                      <pin_features>
-                        <pin_feature name="identifier" value="VIP_OUTPUT"/>
-                        <pin_feature name="direction" value="OUTPUT"/>
-                        <pin_feature name="pull_up_down_config" value="Pull_Up_100K_Ohm"/>
+                        <pin_feature name="direction" value="INPUT"/>
+                        <pin_feature name="pull_up_down_config" value="Pull_Down_100K_Ohm"/>
                         <pin_feature name="pull_keeper_select" value="Pull"/>
                         <pin_feature name="drive_strength" value="R0_5"/>
                         <pin_feature name="slew_rate" value="Fast"/>

@@ -86,7 +86,7 @@
 #define BQ76930_MICRO_DIV               1000000.0
 #define BQ76930_MILLI_DIV               1000.0
 
-#define BQ76930_CC_RESISTOR             (0.051)
+#define BQ76930_CC_RESISTOR             (0.005)
 #define BQ76930_CC_LSB                  (8.44)
 #define BQ76930_CC_FORMAT(x)            ((double)((int16_t)(x) * BQ76930_CC_LSB / BQ76930_MICRO_DIV))
 #define BQ76930_CURRENT_FORMAT(x)       ((double)(BQ76930_CC_FORMAT(x) / BQ76930_CC_RESISTOR))

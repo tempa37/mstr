@@ -17,7 +17,7 @@
 
 #define DEVICE_NAME         "PULSAR"
 #define HARDWARE_VER        "3.0"
-#define SOFTWARE_VER        "3.1"
+#define SOFTWARE_VER        "3.2"
 
 #define DEFAULT_IP_ADDR     "192.168.60.1"
 #define DEFAULT_NETMASK     "255.255.255.0"

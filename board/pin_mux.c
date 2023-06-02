@@ -6,11 +6,11 @@
 /*
  * TEXT BELOW IS USED AS SETTING FOR TOOLS *************************************
 !!GlobalInfo
-product: Pins v12.0
+product: Pins v13.1
 processor: MIMXRT1062xxxxA
 package_id: MIMXRT1062DVL6A
 mcu_data: ksdk2_0
-processor_version: 12.0.1
+processor_version: 13.0.2
 board: MIMXRT1060-EVK
 pin_labels:
 - {pin_num: A7, pin_signal: GPIO_EMC_40, label: ENET_MDC, identifier: ENET_MDC;HILINK_RST;HLK_RST}
@@ -18,7 +18,9 @@ pin_labels:
 - {pin_num: C10, pin_signal: GPIO_B0_12, label: 'LCDIF_D8/BT_CFG[8]', identifier: LCDIF_D8;IPS_PWR;IPS_INPUT}
 - {pin_num: D10, pin_signal: GPIO_B0_13, label: 'LCDIF_D9/BT_CFG[9]', identifier: LCDIF_D9;VIP_PWR;VIP_OUTPUT}
 - {pin_num: E11, pin_signal: GPIO_B0_15, label: 'LCDIF_D11/BT_CFG[11]', identifier: LCDIF_D11;WDOG}
+- {pin_num: D13, pin_signal: GPIO_B1_12, label: SD_CD_SW, identifier: SD_CD_SW;IPS_INPUT}
 - {pin_num: C14, pin_signal: GPIO_B1_14, label: SD0_VSELECT, identifier: SD0_VSELECT;RS2_INPUT}
+- {pin_num: M14, pin_signal: GPIO_AD_B0_00, label: 'USB_HOST_OC/J24[10]', identifier: BUT_INPUT}
 - {pin_num: M11, pin_signal: GPIO_AD_B0_02, label: 'USB_OTG1_PWR/J24[2]', identifier: ENET_RST}
 - {pin_num: G11, pin_signal: GPIO_AD_B0_03, label: 'USB_OTG1_OC/J24[1]', identifier: RS2_OUTPUT}
 - {pin_num: F14, pin_signal: GPIO_AD_B0_09, label: 'JTAG_TDI/J21[5]/ENET_RST/J22[5]', identifier: SYSLED}
@@ -31,6 +33,7 @@ pin_labels:
 - {pin_num: M5, pin_signal: GPIO_SD_B1_01, label: FlexSPI_D2_B, identifier: FlexSPI_D2_B;BUT1}
 - {pin_num: M3, pin_signal: GPIO_SD_B1_02, label: FlexSPI_D1_B, identifier: FlexSPI_D1_B;EN2}
 - {pin_num: M4, pin_signal: GPIO_SD_B1_03, label: FlexSPI_D0_B, identifier: FlexSPI_D0_B;EN1}
+- {pin_num: K7, pin_signal: PMIC_ON_REQ, label: PMIC_ON_REQ, identifier: PMIC_ON_REQ;VIP_OUTPUT}
  * BE CAREFUL MODIFYING THIS COMMENT - IT IS YAML SETTINGS FOR TOOLS ***********
  */
 
@@ -122,10 +125,10 @@ BOARD_InitPins:
     slew_rate: Fast}
   - {pin_num: A7, peripheral: GPIO3, signal: 'gpio_io, 26', pin_signal: GPIO_EMC_40, identifier: HLK_RST, direction: OUTPUT, gpio_init_state: 'true', pull_up_down_config: Pull_Up_100K_Ohm,
     pull_keeper_select: Pull, drive_strength: R0_5, slew_rate: Fast}
-  - {pin_num: C10, peripheral: GPIO2, signal: 'gpio_io, 12', pin_signal: GPIO_B0_12, identifier: IPS_INPUT, direction: INPUT, pull_up_down_config: Pull_Down_100K_Ohm,
+  - {pin_num: D13, peripheral: GPIO2, signal: 'gpio_io, 28', pin_signal: GPIO_B1_12, identifier: IPS_INPUT, direction: INPUT, pull_up_down_config: Pull_Down_100K_Ohm,
     pull_keeper_select: Pull, drive_strength: R0_5, slew_rate: Fast}
-  - {pin_num: D10, peripheral: GPIO2, signal: 'gpio_io, 13', pin_signal: GPIO_B0_13, identifier: VIP_OUTPUT, direction: OUTPUT, pull_up_down_config: Pull_Up_100K_Ohm,
-    pull_keeper_select: Pull, drive_strength: R0_5, slew_rate: Fast}
+  - {pin_num: M14, peripheral: GPIO1, signal: 'gpio_io, 00', pin_signal: GPIO_AD_B0_00, direction: INPUT, pull_up_down_config: Pull_Down_100K_Ohm, pull_keeper_select: Pull,
+    drive_strength: R0_5, slew_rate: Fast}
  * BE CAREFUL MODIFYING THIS COMMENT - IT IS YAML SETTINGS FOR TOOLS ***********
  */
 
@@ -137,6 +140,15 @@ BOARD_InitPins:
  * END ****************************************************************************************************************/
 void BOARD_InitPins(void) {
   CLOCK_EnableClock(kCLOCK_Iomuxc);           
+
+  /* GPIO configuration of BUT_INPUT on GPIO_AD_B0_00 (pin M14) */
+  gpio_pin_config_t BUT_INPUT_config = {
+      .direction = kGPIO_DigitalInput,
+      .outputLogic = 0U,
+      .interruptMode = kGPIO_NoIntmode
+  };
+  /* Initialize GPIO functionality on GPIO_AD_B0_00 (pin M14) */
+  GPIO_PinInit(GPIO1, 0U, &BUT_INPUT_config);
 
   /* GPIO configuration of ENET_RST on GPIO_AD_B0_02 (pin M11) */
   gpio_pin_config_t ENET_RST_config = {
@@ -192,24 +204,6 @@ void BOARD_InitPins(void) {
   /* Initialize GPIO functionality on GPIO_B0_02 (pin E8) */
   GPIO_PinInit(GPIO2, 2U, &SOFT_RESET_config);
 
-  /* GPIO configuration of IPS_INPUT on GPIO_B0_12 (pin C10) */
-  gpio_pin_config_t IPS_INPUT_config = {
-      .direction = kGPIO_DigitalInput,
-      .outputLogic = 0U,
-      .interruptMode = kGPIO_NoIntmode
-  };
-  /* Initialize GPIO functionality on GPIO_B0_12 (pin C10) */
-  GPIO_PinInit(GPIO2, 12U, &IPS_INPUT_config);
-
-  /* GPIO configuration of VIP_OUTPUT on GPIO_B0_13 (pin D10) */
-  gpio_pin_config_t VIP_OUTPUT_config = {
-      .direction = kGPIO_DigitalOutput,
-      .outputLogic = 0U,
-      .interruptMode = kGPIO_NoIntmode
-  };
-  /* Initialize GPIO functionality on GPIO_B0_13 (pin D10) */
-  GPIO_PinInit(GPIO2, 13U, &VIP_OUTPUT_config);
-
   /* GPIO configuration of WDOG on GPIO_B0_15 (pin E11) */
   gpio_pin_config_t WDOG_config = {
       .direction = kGPIO_DigitalOutput,
@@ -218,6 +212,15 @@ void BOARD_InitPins(void) {
   };
   /* Initialize GPIO functionality on GPIO_B0_15 (pin E11) */
   GPIO_PinInit(GPIO2, 15U, &WDOG_config);
+
+  /* GPIO configuration of IPS_INPUT on GPIO_B1_12 (pin D13) */
+  gpio_pin_config_t IPS_INPUT_config = {
+      .direction = kGPIO_DigitalInput,
+      .outputLogic = 0U,
+      .interruptMode = kGPIO_NoIntmode
+  };
+  /* Initialize GPIO functionality on GPIO_B1_12 (pin D13) */
+  GPIO_PinInit(GPIO2, 28U, &IPS_INPUT_config);
 
   /* GPIO configuration of RS2_INPUT on GPIO_B1_14 (pin C14) */
   gpio_pin_config_t RS2_INPUT_config = {
@@ -291,6 +294,7 @@ void BOARD_InitPins(void) {
   /* Initialize GPIO functionality on GPIO_EMC_40 (pin A7) */
   GPIO_PinInit(GPIO3, 26U, &HLK_RST_config);
 
+  IOMUXC_SetPinMux(IOMUXC_GPIO_AD_B0_00_GPIO1_IO00, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_AD_B0_02_GPIO1_IO02, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_AD_B0_03_GPIO1_IO03, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_AD_B0_09_GPIO1_IO09, 0U); 
@@ -311,8 +315,6 @@ void BOARD_InitPins(void) {
   IOMUXC_SetPinMux(IOMUXC_GPIO_B0_00_ENET2_MDC, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_B0_01_ENET2_MDIO, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_B0_02_GPIO2_IO02, 0U); 
-  IOMUXC_SetPinMux(IOMUXC_GPIO_B0_12_GPIO2_IO12, 0U); 
-  IOMUXC_SetPinMux(IOMUXC_GPIO_B0_13_GPIO2_IO13, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_B0_15_GPIO2_IO15, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_B1_04_ENET_RX_DATA00, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_B1_05_ENET_RX_DATA01, 0U); 
@@ -322,6 +324,7 @@ void BOARD_InitPins(void) {
   IOMUXC_SetPinMux(IOMUXC_GPIO_B1_09_ENET_TX_EN, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_B1_10_ENET_REF_CLK, 1U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_B1_11_ENET_RX_ER, 0U); 
+  IOMUXC_SetPinMux(IOMUXC_GPIO_B1_12_GPIO2_IO28, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_B1_14_GPIO2_IO30, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_EMC_40_GPIO3_IO26, 0U); 
   IOMUXC_SetPinMux(IOMUXC_GPIO_SD_B0_00_LPSPI1_SCK, 0U); 
@@ -346,6 +349,7 @@ void BOARD_InitPins(void) {
     (~(BOARD_INITPINS_IOMUXC_GPR_GPR28_GPIO_MUX3_GPIO_SEL_MASK))) 
       | IOMUXC_GPR_GPR28_GPIO_MUX3_GPIO_SEL(0x00U) 
     );
+  IOMUXC_SetPinConfig(IOMUXC_GPIO_AD_B0_00_GPIO1_IO00, 0x30A9U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_AD_B0_02_GPIO1_IO02, 0xB0A9U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_AD_B0_03_GPIO1_IO03, 0xB0A9U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_AD_B0_09_GPIO1_IO09, 0xB0A9U); 
@@ -362,8 +366,6 @@ void BOARD_InitPins(void) {
   IOMUXC_SetPinConfig(IOMUXC_GPIO_B0_00_ENET2_MDC, 0xB0E9U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_B0_01_ENET2_MDIO, 0xB829U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_B0_02_GPIO2_IO02, 0xB0A9U); 
-  IOMUXC_SetPinConfig(IOMUXC_GPIO_B0_12_GPIO2_IO12, 0x30A9U); 
-  IOMUXC_SetPinConfig(IOMUXC_GPIO_B0_13_GPIO2_IO13, 0xB0A9U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_B0_15_GPIO2_IO15, 0xB0A9U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_B1_04_ENET_RX_DATA00, 0xB0E9U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_B1_05_ENET_RX_DATA01, 0xB0E9U); 
@@ -373,6 +375,7 @@ void BOARD_InitPins(void) {
   IOMUXC_SetPinConfig(IOMUXC_GPIO_B1_09_ENET_TX_EN, 0xB0E9U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_B1_10_ENET_REF_CLK, 0x31U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_B1_11_ENET_RX_ER, 0xB0E9U); 
+  IOMUXC_SetPinConfig(IOMUXC_GPIO_B1_12_GPIO2_IO28, 0x30A9U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_B1_14_GPIO2_IO30, 0xB0A9U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_EMC_40_GPIO3_IO26, 0xB0A9U); 
   IOMUXC_SetPinConfig(IOMUXC_GPIO_SD_B0_04_GPIO3_IO16, 0xB0A9U); 
