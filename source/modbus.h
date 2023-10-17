@@ -88,5 +88,7 @@ bool modbus_crc_check(modbus_data_t *rtu, uint32_t *len);
 void modbus_crc_error(modbus_data_t *rtu, uint32_t *len);
 void modbus_slave_timeout(modbus_data_t *rtu, uint32_t *len);
 void modbus_rtu_tcp(modbus_data_t *tcp, modbus_data_t *rtu, uint32_t *len);
+uint32_t modbus_rtu_master_request(uint8_t id, uint16_t s_addr, uint16_t num, modbus_data_t *rtu);
+int modbus_rtu_master_response(modbus_data_t *rtu);
 
 #endif /* _MODBUS_H_ */

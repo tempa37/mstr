@@ -18,6 +18,8 @@
 #define OLED_SLEEP_ON   0xAE
 #define OLED_SLEEP_OFF  0xAF
 
+#define DELAY_MS(x)     (vTaskDelay(pdMS_TO_TICKS(x)))
+
 enum reg_type { REG_CMD, REG_DATA };
 
 typedef struct oled_write {

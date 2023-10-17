@@ -6,6 +6,8 @@
  * Author: Ildar Valetov
  */
 #include <stdio.h>
+#include <math.h>
+
 #include "fsl_debug_console.h"
 #include "FreeRTOS.h"
 #include "portable.h"
@@ -14,7 +16,7 @@
 #include "peripherals.h"
 #include "oled_display.h"
 #include "GUI_paint.h"
-#include "ina260.h"
+#include "charger.h"
 #include "settings.h"
 #include "read_write_lock.h"
 
@@ -24,7 +26,7 @@ AT_NONCACHEABLE_SECTION_INIT(uint8_t edma_buffer[TRANSFER_SIZE]) = {0};
 static uint8_t image_buffer[TRANSFER_SIZE];
 SemaphoreHandle_t lpspi_event = NULL;
 
-extern ReadWriteLock_t *ina260_lock;
+extern ReadWriteLock_t *charger_lock;
 
 /*!
  * @brief LPSPI1 Transfer Callback
@@ -461,14 +463,14 @@ static void oled_display_set_input_type(bool battery)
     }
 }
 
-static void oled_display_set_params(float voltage, float current, bool error)
+static void oled_display_set_params(float voltage, float current, int error)
 {
     char buffer[16] = {0};
 
     Paint_ClearWindows(6, 70, 90, 82, BLACK);
     Paint_ClearWindows(6, 84, 90, 96, BLACK);
 
-    if (!error)
+    if (error == 0)
     {
         Paint_DrawString_EN(6, 70, "Uвых = ", &Courier12R, BLACK, WHITE);
         Paint_DrawString_EN(6, 84, "Iвых = ", &Courier12R, BLACK, WHITE);
@@ -477,21 +479,13 @@ static void oled_display_set_params(float voltage, float current, bool error)
         Paint_DrawString_EN(55, 70, buffer, &Courier12R, BLACK, WHITE);
 
         memset(buffer, 0, sizeof(buffer));
-        sprintf(buffer, "%.1f А", current);
+        sprintf(buffer, "%.1f А", fabs(current));
         Paint_DrawString_EN(55, 84, buffer, &Courier12R, BLACK, WHITE);
     }
-    else
+    else if (error == 1)
     {
         Paint_DrawString_EN(33, 80, "ОШИБКА", &Courier16R, BLACK, RED);
     }
-}
-
-static void oled_display_set_calibr(bool calibr)
-{
-    Paint_ClearWindows(16, 98, 114, 110, BLACK);
-
-    if (calibr)
-        Paint_DrawString_EN(16, 98, "нет калибровки", &Courier12R, BLACK, YELLOW);
 }
 
 static void oled_display_set_rs485(bool rs485_1, bool rs485_2)
@@ -520,15 +514,19 @@ static void oled_display_set_batt_error(bool error)
     }
 }
 
-static void oled_display_set_sys_error(bool error)
+static void oled_display_set_sys_error(int error)
 {
     Paint_ClearWindows(4, 4, 120, 40, BLACK);
 
-    if (error)
+    if (error == 2)
+    {
+        Paint_DrawString_EN(20, 8, "НЕТ СВЯЗИ", &Courier16R, BLACK, RED);
+    }
+    else if (error == 1)
     {
         Paint_DrawString_EN(33, 8, "ОШИБКА", &Courier16R, BLACK, RED);
     }
-    else
+    else if (error == 0)
     {
         Paint_DrawRectangle(6, 6, 66, 26, WHITE, DOT_PIXEL_2X2, DRAW_FILL_EMPTY);
         Paint_DrawRectangle(67, 10, 72, 23, WHITE, DOT_PIXEL_1X1, DRAW_FILL_FULL);
@@ -560,43 +558,54 @@ static void oled_display_set_screen_clear(uint8_t *image)
 
 static void oled_display_set_screen_one_changes(void)
 {
-    ina_struct_t ina_temp;
+    charger_struct_t chg_temp;
     bool rs[2];
     float voltage, current;
+    int err = 0;
 
-    ReaderLock(ina260_lock);
-    ina_temp = ina;
-    ReaderUnlock(ina260_lock);
+    ReaderLock(charger_lock);
+    chg_temp = charger;
+    ReaderUnlock(charger_lock);
 
     rs[0] = (GPIO_PinRead(GPIO2, 30U) == 0) ? true : false;
     rs[1] = (GPIO_PinRead(GPIO1, 15U) == 0) ? true : false;
 
-    voltage = INA260_VOLTAGE_FORMAT(ina_temp.load_data.voltage);
-    current = INA260_CURRENT_FORMAT(ina_temp.load_data.current);
+    voltage = (float)(charger_calc_voltage(chg_temp.data.ina.voltage, calibr.ina_out) / 1000.0);
+    current = (float)(charger_calc_current(chg_temp.data.ina.current, calibr.ina_out) / 1000.0);
 
-    oled_display_set_params(voltage, current, ina_temp.load_error.error);
-    oled_display_set_calibr(false);
+    if (chg_temp.data.error & 0x02)
+        err = 1;
+    if (chg_temp.stat.error)
+        err = 2;
+
+    oled_display_set_params(voltage, current, err);
     oled_display_set_rs485(rs[0], rs[1]);
 }
 
 static void oled_display_set_screen_two_changes(void)
 {
-    ina_struct_t ina_temp;
+    charger_struct_t chg_temp;
+    int err = 0;
 
-    ReaderLock(ina260_lock);
-    ina_temp = ina;
-    ReaderUnlock(ina260_lock);
+    ReaderLock(charger_lock);
+    chg_temp = charger;
+    ReaderUnlock(charger_lock);
 
-    oled_display_set_sys_error(ina_temp.batt_error.error);
-    oled_display_set_input_type(!ina_temp.info.source);
-    if (!ina_temp.batt_error.error)
+    if (chg_temp.data.error & 0x01)
+        err = 1;
+    if (chg_temp.stat.error)
+        err = 2;
+
+    oled_display_set_sys_error(err);
+    oled_display_set_input_type(!chg_temp.info.source);
+    if (!chg_temp.stat.error && !(chg_temp.data.error & 0x01))
     {
-        oled_display_set_batt_error(!ina_temp.charge.battery);
-        if (ina_temp.charge.battery)
+        oled_display_set_batt_error(!chg_temp.stat.battery);
+        if (chg_temp.stat.battery)
         {
-            oled_display_set_charge_val(ina_temp.charge.charge,
-                                        ina_temp.charge.is_full,
-                                        ina_temp.charge.percent);
+            oled_display_set_charge_val(chg_temp.stat.charge,
+                                        chg_temp.stat.is_full,
+                                        chg_temp.info.level);
         }
     }
 }

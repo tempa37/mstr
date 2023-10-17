@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <stdarg.h>
 #include <ctype.h>
+#include <math.h>
 
 #include "lwip/api.h"
 
@@ -49,8 +50,7 @@
 #include "serial.h"
 #include "tcp_server.h"
 #include "read_write_lock.h"
-#include "ina260.h"
-#include "bq76930.h"
+#include "charger.h"
 
 /*******************************************************************************
  * Definitions
@@ -85,9 +85,10 @@ static int cgi_rs485_settings(HTTPSRV_CGI_REQ_STRUCT *param);
 static int cgi_gateway_settings(HTTPSRV_CGI_REQ_STRUCT *param);
 static int cgi_network_settings(HTTPSRV_CGI_REQ_STRUCT *param);
 static int cgi_restart(HTTPSRV_CGI_REQ_STRUCT *param);
-static int cgi_calibr(HTTPSRV_CGI_REQ_STRUCT *param);
 static int cgi_serial_settings(HTTPSRV_CGI_REQ_STRUCT *param);
 static int cgi_switch_settings(HTTPSRV_CGI_REQ_STRUCT *param);
+static int cgi_calibr_out(HTTPSRV_CGI_REQ_STRUCT *param);
+static int cgi_calibr_json(HTTPSRV_CGI_REQ_STRUCT *param);
 
 static int ssi_ota_status(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_disabled_input(HTTPSRV_SSI_PARAM_STRUCT *param);
@@ -98,6 +99,7 @@ static int ssi_gateway_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_bq76930_status(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_serial_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_switch_status(HTTPSRV_SSI_PARAM_STRUCT *param);
+static int ssi_calibr_ina260(HTTPSRV_SSI_PARAM_STRUCT *param);
 
 static bool cgi_get_varval(char *src, char *var_name, char *dst, uint32_t length);
 static void cgi_urldecode(char *url);
@@ -131,6 +133,7 @@ static const HTTPSRV_AUTH_REALM_STRUCT auth_realms[] = {
     {REALM_TEXT, "/ota.shtml", HTTPSRV_AUTH_BASIC, users},
     {REALM_TEXT, "/reboot.shtml", HTTPSRV_AUTH_BASIC, users},
     {REALM_TEXT, "/serial.shtml", HTTPSRV_AUTH_BASIC, extra},
+    {REALM_TEXT, "/calibr.shtml", HTTPSRV_AUTH_BASIC, extra},
     {NULL, NULL, HTTPSRV_AUTH_INVALID, NULL} /* Array terminator */
 };
 
@@ -140,9 +143,10 @@ const HTTPSRV_CGI_LINK_STRUCT cgi_lnk_tbl[] = {
     {"gateway", cgi_gateway_settings},
     {"network", cgi_network_settings},
     {"restart", cgi_restart},
-    {"calibr", cgi_calibr},
     {"serial", cgi_serial_settings},
     {"switch", cgi_switch_settings},
+    {"calibrout", cgi_calibr_out},
+    {"jcalibr", cgi_calibr_json},
     {0, 0} // DO NOT REMOVE - last item - end of table
 };
 
@@ -156,11 +160,12 @@ const HTTPSRV_SSI_LINK_STRUCT ssi_lnk_tbl[] = {
     {"bq76930_status", ssi_bq76930_status},
     {"serial_settings", ssi_serial_settings},
     {"switch_status", ssi_switch_status},
+    {"calibr_ina260", ssi_calibr_ina260},
     {0, 0} // DO NOT REMOVE - last item - end of table
 };
 
 volatile uint64_t global_tick_counter;
-ReadWriteLock_t *ina260_lock;
+ReadWriteLock_t *charger_lock;
 volatile static bool hlk_flag = false;
 
 /*******************************************************************************
@@ -227,14 +232,14 @@ static int ssi_disabled_input(HTTPSRV_SSI_PARAM_STRUCT *param)
 static int ssi_main_status(HTTPSRV_SSI_PARAM_STRUCT *param)
 {
     char buf[512];
-    ina_struct_t ina_temp;
+    charger_struct_t chg_temp;
     bool rs[2];
 
     uint64_t uptime = global_tick_counter / 1000;
 
-    ReaderLock(ina260_lock);
-    ina_temp = ina;
-    ReaderUnlock(ina260_lock);
+    ReaderLock(charger_lock);
+    chg_temp = charger;
+    ReaderUnlock(charger_lock);
 
     rs[0] = (GPIO_PinRead(GPIO2, 30U) == 0) ? true : false;
     rs[1] = (GPIO_PinRead(GPIO1, 15U) == 0) ? true : false;
@@ -250,10 +255,11 @@ static int ssi_main_status(HTTPSRV_SSI_PARAM_STRUCT *param)
             settings.network.ip_mask, settings.network.ip_gtw,
             settings.network.mac, SOFTWARE_VER,
             settings.info.hw_ver, settings.info.sn,
-            uptime, ina_temp.info.level,
-            INA260_VOLTAGE_FORMAT(ina_temp.load_data.voltage),
-            INA260_CURRENT_FORMAT(ina_temp.load_data.current), rs[0], rs[1],
-            ina_temp.info.source, ina_temp.info.mode, ina_temp.load_error.error);
+            uptime, chg_temp.info.level,
+            (charger_calc_voltage(chg_temp.data.ina.voltage, calibr.ina_out) / 1000.0),
+            (charger_calc_current(chg_temp.data.ina.current, calibr.ina_out) / 1000.0),
+            rs[0], rs[1], chg_temp.info.source,
+            chg_temp.info.mode, ((chg_temp.data.error & 0x02) >> 1));
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
@@ -316,45 +322,31 @@ static int ssi_gateway_settings(HTTPSRV_SSI_PARAM_STRUCT *param)
 static int ssi_bq76930_status(HTTPSRV_SSI_PARAM_STRUCT *param)
 {
     char buf[1024];
-    ina_struct_t ina_temp;
-    bq_t *bq = (bq_t *)ina_temp.batt_data.data;
+    charger_struct_t chg_temp;
 
-    ReaderLock(ina260_lock);
-    ina_temp = ina;
-    ReaderUnlock(ina260_lock);
+    ReaderLock(charger_lock);
+    chg_temp = charger;
+    ReaderUnlock(charger_lock);
 
     memset(buf, 0, sizeof(buf));
-    sprintf(buf, "\"sys_stat\":\"0x%02X\",\"cellbal1\":\"0x%02X\",\"cellbal2\":\"0x%02X\","
-            "\"sys_ctrl1\":\"0x%02X\",\"sys_ctrl2\":\"0x%02X\",\"protect1\":\"0x%02X\","
-            "\"protect2\":\"0x%02X\",\"protect3\":\"0x%02X\",\"ov_trip\":\"0x%02X\",\"uv_trip\":\"0x%02X\","
-            "\"cc_cfg\":\"0x%02X\",\"vc1\":%.3f,\"vc2\":%.3f,\"vc3\":%.3f,\"vc4\":%.3f,"
+    sprintf(buf, "\"sys_stat\":\"0x%02X\",\"cellbal\":\"0x%02X\","
+            "\"vc1\":%.3f,\"vc2\":%.3f,\"vc3\":%.3f,\"vc4\":%.3f,"
             "\"vc5\":%.3f,\"vc6\":%.3f,\"vc7\":%.3f,\"vc8\":%.3f,\"vc9\":%.3f,"
-            "\"vc10\":%.3f,\"bat\":%.3f,\"vbat\":%.3f,\"ts1\":%.1f,\"ts2\":%.1f,"
-            "\"cc\":%.3f,\"adc_gain\":%u,\"adc_offset\":%d,"
-            "\"cap\":%.1f,\"calibr\":[%u,%.2f]",
-            bq->sys_stat, bq->cellbal1, bq->cellbal2, bq->sys_ctrl1,
-            bq->sys_ctrl2, bq->protect1, bq->protect2, bq->protect3,
-            bq->ov_trip, bq->uv_trip, bq->cc_cfg,
-            BQ76930_VCELL(swap_uint16(bq->vc1), swap_uint16(bq->adc_gain), bq->adc_offset),
-            BQ76930_VCELL(swap_uint16(bq->vc2), swap_uint16(bq->adc_gain), bq->adc_offset),
-            BQ76930_VCELL(swap_uint16(bq->vc3), swap_uint16(bq->adc_gain), bq->adc_offset),
-            BQ76930_VCELL(swap_uint16(bq->vc4), swap_uint16(bq->adc_gain), bq->adc_offset),
-            BQ76930_VCELL(swap_uint16(bq->vc5), swap_uint16(bq->adc_gain), bq->adc_offset),
-            BQ76930_VCELL(swap_uint16(bq->vc6), swap_uint16(bq->adc_gain), bq->adc_offset),
-            BQ76930_VCELL(swap_uint16(bq->vc7), swap_uint16(bq->adc_gain), bq->adc_offset),
-            BQ76930_VCELL(swap_uint16(bq->vc8), swap_uint16(bq->adc_gain), bq->adc_offset),
-            BQ76930_VCELL(swap_uint16(bq->vc9), swap_uint16(bq->adc_gain), bq->adc_offset),
-            BQ76930_VCELL(swap_uint16(bq->vc10), swap_uint16(bq->adc_gain), bq->adc_offset),
-            BQ76930_VBAT(swap_uint16(bq->bat), swap_uint16(bq->adc_gain), bq->adc_offset),
-            BQ76930_VBAT_AVG(swap_uint16(bq->bat), swap_uint16(bq->adc_gain), bq->adc_offset),
-            BQ76930_DIE_TEMP(swap_uint16(bq->ts1)), BQ76930_DIE_TEMP(swap_uint16(bq->ts2)),
-            BQ76930_CURRENT_FORMAT(swap_uint16(bq->cc)), swap_uint16(bq->adc_gain),
-            (int8_t)bq->adc_offset, ina_temp.charge.capacity,
-            calibr.is_active, calibr.capacity);
-
-//    for (int i = 0; i < 54; i++)
-//        PRINTF("%u ", ina_temp.batt_data.data[i]);
-//    PRINTF("\r\n");
+            "\"vc10\":%.3f,\"vbat\":%.3f,\"cc\":%.3f,\"cap\":%u",
+            chg_temp.data.bq.status, chg_temp.data.bq.balance,
+            (float)(chg_temp.data.bq.cell_volt[0] / 1000.0),
+            (float)(chg_temp.data.bq.cell_volt[1] / 1000.0),
+            (float)(chg_temp.data.bq.cell_volt[2] / 1000.0),
+            (float)(chg_temp.data.bq.cell_volt[3] / 1000.0),
+            (float)(chg_temp.data.bq.cell_volt[4] / 1000.0),
+            (float)(chg_temp.data.bq.cell_volt[5] / 1000.0),
+            (float)(chg_temp.data.bq.cell_volt[6] / 1000.0),
+            (float)(chg_temp.data.bq.cell_volt[7] / 1000.0),
+            (float)(chg_temp.data.bq.cell_volt[8] / 1000.0),
+            (float)(chg_temp.data.bq.cell_volt[9] / 1000.0),
+            (float)(chg_temp.data.bq.voltage / 1000.0),
+            (float)((int16_t)chg_temp.data.bq.current / 1000.0),
+            chg_temp.data.capacity);
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
@@ -394,6 +386,33 @@ static int ssi_switch_status(HTTPSRV_SSI_PARAM_STRUCT *param)
             rtl[2].pause, rtl[1].pause, rtl[3].pause, rtl[0].pause, rtl[4].pause,
             rtl[2].duplex, rtl[1].duplex, rtl[3].duplex, rtl[0].duplex, rtl[4].duplex,
             rtl[2].speed, rtl[1].speed, rtl[3].speed, rtl[0].speed, rtl[4].speed);
+
+    HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
+    return (0);
+}
+
+/* Server Side Include callback for calibration page status. */
+static int ssi_calibr_ina260(HTTPSRV_SSI_PARAM_STRUCT *param)
+{
+    char buf[512];
+    charger_struct_t chg_temp;
+
+    ReaderLock(charger_lock);
+    chg_temp = charger;
+    ReaderUnlock(charger_lock);
+
+    memset(buf, 0, sizeof(buf));
+
+    sprintf(buf, "\"vout_\":[%u,%u],\"cout_\":[%u,%u],\"volt_out_1\":[%u,%u],"
+            "\"volt_out_2\":[%u,%u],\"curr_out_1\":[%u,%u],\"curr_out_2\":[%u,%u]",
+            (uint16_t)(chg_temp.data.ina.voltage),
+            (uint16_t)(charger_calc_voltage(chg_temp.data.ina.voltage, calibr.ina_out)),
+            (uint16_t)(chg_temp.data.ina.current),
+            (uint16_t)(charger_calc_current(chg_temp.data.ina.current, calibr.ina_out)),
+            calibr.ina_out.volt_x[0], calibr.ina_out.volt_y[0],
+            calibr.ina_out.volt_x[1], calibr.ina_out.volt_y[1],
+            calibr.ina_out.curr_x[0], calibr.ina_out.curr_y[0],
+            calibr.ina_out.curr_x[1], calibr.ina_out.curr_y[1]);
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
@@ -1299,75 +1318,6 @@ static int cgi_restart(HTTPSRV_CGI_REQ_STRUCT *param)
     return (response.content_length);
 }
 
-/* Common Gateway Interface callback for Capacity Calibration. */
-static int cgi_calibr(HTTPSRV_CGI_REQ_STRUCT *param)
-{
-    HTTPSRV_CGI_RES_STRUCT response = {0};
-    response.ses_handle             = param->ses_handle;
-    response.status_code            = HTTPSRV_CODE_OK;
-
-    if (param->request_method == HTTPSRV_REQ_POST)
-    {
-        uint32_t length = 0;
-        uint32_t read;
-        char buffer[CGI_DATA_LENGTH_MAX] = {0};
-        char cgi_data[MIN_BUF_SIZE * 2];
-
-        length = param->content_length;
-        read = HTTPSRV_cgi_read(param->ses_handle, buffer, (length > sizeof(buffer)) ? sizeof(buffer) : length);
-
-        if (read > 0)
-        {
-            if (strncmp(buffer, "calibr", 6) == 0)
-            {
-                calibr.capacity = INA260_DEF_CAPACITY;
-                calibr.is_active = true;
-                settings_calibr_save(&calibr);
-            }
-            else if (strncmp(buffer, "cancel", 6) == 0)
-            {
-                calibr.capacity = INA260_DEF_CAPACITY;
-                calibr.is_active = false;
-                settings_calibr_save(&calibr);
-            }
-            else if (strncmp(buffer, "clear", 5) == 0)
-            {
-                bq_ctrl.sys_stat_clear = true;
-            }
-            else if (strncmp(buffer, "dischg", 6) == 0)
-            {
-                bq_ctrl.sys_ctrl2_off = true;
-            }
-            else if (strncmp(buffer, "enachg", 6) == 0)
-            {
-                bq_ctrl.sys_ctrl2_on = true;
-            }
-            else if (strncmp(buffer, "ship", 4) == 0)
-            {
-                bq_ctrl.sys_ctrl1_shut = true;
-            }
-        }
-
-        /* Write the response using chunked transmission coding. */
-        response.content_type = HTTPSRV_CONTENT_TYPE_HTML;
-        /* Set content length to -1 to indicate unknown content length. */
-        response.content_length = -1;
-        response.data           = "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0 Transitional//EN\">";
-        response.data_length    = strlen(response.data);
-        HTTPSRV_cgi_write(&response);
-        response.data        = "<html><head><title>Success</title>";
-        response.data_length = strlen(response.data);
-        HTTPSRV_cgi_write(&response);
-        response.data        = "<meta http-equiv=\"refresh\" content=\"0; url=battery.shtml\"></head><body></body></html>";
-        response.data_length = strlen(response.data);
-        HTTPSRV_cgi_write(&response);
-        response.data_length = 0;
-        HTTPSRV_cgi_write(&response);
-    }
-
-    return (response.content_length);
-}
-
 /* Common Gateway Interface callback for Serial settings. */
 static int cgi_serial_settings(HTTPSRV_CGI_REQ_STRUCT *param)
 {
@@ -1506,6 +1456,112 @@ static int cgi_switch_settings(HTTPSRV_CGI_REQ_STRUCT *param)
         response.data_length = strlen(response.data);
         HTTPSRV_cgi_write(&response);
         response.data_length = 0;
+        HTTPSRV_cgi_write(&response);
+    }
+
+    return (response.content_length);
+}
+
+/* Common Gateway Interface callback for calibration settings. */
+static int cgi_calibr_out(HTTPSRV_CGI_REQ_STRUCT *param)
+{
+    HTTPSRV_CGI_RES_STRUCT response = {0};
+    response.ses_handle             = param->ses_handle;
+    response.status_code            = HTTPSRV_CODE_OK;
+
+    if (param->request_method == HTTPSRV_REQ_POST)
+    {
+        uint32_t length = 0;
+        uint32_t read;
+        char buffer[CGI_DATA_LENGTH_MAX] = {0};
+        char cgi_data[MIN_BUF_SIZE * 2];
+
+        length = param->content_length;
+        read = HTTPSRV_cgi_read(param->ses_handle, buffer, (length > sizeof(buffer)) ? sizeof(buffer) : length);
+
+        if (read > 0)
+        {
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "volt_out_11", cgi_data, sizeof(cgi_data));
+            calibr.ina_out.volt_x[0] = strtoul(cgi_data, NULL, 10);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "volt_out_12", cgi_data, sizeof(cgi_data));
+            calibr.ina_out.volt_y[0] = strtoul(cgi_data, NULL, 10);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "volt_out_21", cgi_data, sizeof(cgi_data));
+            calibr.ina_out.volt_x[1] = strtoul(cgi_data, NULL, 10);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "volt_out_22", cgi_data, sizeof(cgi_data));
+            calibr.ina_out.volt_y[1] = strtoul(cgi_data, NULL, 10);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "curr_out_11", cgi_data, sizeof(cgi_data));
+            calibr.ina_out.curr_x[0] = strtoul(cgi_data, NULL, 10);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "curr_out_12", cgi_data, sizeof(cgi_data));
+            calibr.ina_out.curr_y[0] = strtoul(cgi_data, NULL, 10);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "curr_out_21", cgi_data, sizeof(cgi_data));
+            calibr.ina_out.curr_x[1] = strtoul(cgi_data, NULL, 10);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "curr_out_22", cgi_data, sizeof(cgi_data));
+            calibr.ina_out.curr_y[1] = strtoul(cgi_data, NULL, 10);
+
+            settings_calibr_save(&calibr);
+        }
+
+        /* Write the response using chunked transmission coding. */
+        response.content_type = HTTPSRV_CONTENT_TYPE_HTML;
+        /* Set content length to -1 to indicate unknown content length. */
+        response.content_length = -1;
+        response.data           = "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0 Transitional//EN\">";
+        response.data_length    = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data        = "<html><head><title>Success</title>";
+        response.data_length = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data        = "<meta http-equiv=\"refresh\" content=\"0; url=calibr.shtml\"></head><body></body></html>";
+        response.data_length = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data_length = 0;
+        HTTPSRV_cgi_write(&response);
+    }
+
+    return (response.content_length);
+}
+
+/* Common Gateway Interface callback for calibration json. */
+static int cgi_calibr_json(HTTPSRV_CGI_REQ_STRUCT *param)
+{
+    HTTPSRV_CGI_RES_STRUCT response = {0};
+    response.ses_handle             = param->ses_handle;
+    response.status_code            = HTTPSRV_CODE_OK;
+
+    if (param->request_method == HTTPSRV_REQ_GET)
+    {
+        char buffer[CGI_DATA_LENGTH_MAX] = {0};
+        charger_struct_t chg_temp;
+
+        ReaderLock(charger_lock);
+        chg_temp = charger;
+        ReaderUnlock(charger_lock);
+
+        sprintf(buffer, "{\"vout_\":[%u,%u],\"cout_\":[%u,%u]}",
+                (uint16_t)(chg_temp.data.ina.voltage),
+                (uint16_t)(charger_calc_voltage(chg_temp.data.ina.voltage, calibr.ina_out)),
+                (uint16_t)(chg_temp.data.ina.current),
+                (uint16_t)(charger_calc_current(chg_temp.data.ina.current, calibr.ina_out)));
+
+        response.content_type   = HTTPSRV_CONTENT_TYPE_PLAIN;
+        response.data           = buffer;
+        response.data_length    = strlen(response.data);
+        response.content_length = response.data_length;
         HTTPSRV_cgi_write(&response);
     }
 
@@ -1688,24 +1744,6 @@ static void tcp_server_thread(void *arg)
     vTaskDelete(NULL);
 }
 
-/*!
- * @brief I2C function
- */
-static void i2c_thread(void *arg)
-{
-    LWIP_UNUSED_ARG(arg);
-
-    i2c_init();
-
-    while (1)
-    {
-        i2c_routine();
-        vTaskDelay(pdMS_TO_TICKS(1000));
-    }
-
-    vTaskDelete(NULL);
-}
-
 static void reset_routine(uint64_t curr_time)
 {
     static uint64_t reset_prev_time = 0;
@@ -1749,24 +1787,6 @@ static void led_routine(void)
     }
 }
 
-static void charge_save_routine(void)
-{
-    static uint16_t charge_counter = 0;
-    ina_struct_t ina_temp;
-
-    if (charge_counter++ >= 6000)
-    {
-        charge_counter = 0;
-
-        ReaderLock(ina260_lock);
-        ina_temp = ina;
-        ReaderUnlock(ina260_lock);
-
-        charge.level = ina_temp.info.level;
-        settings_charge_save(&charge);
-    }
-}
-
 static void hlk_reset_routine(void)
 {
     static uint16_t hlk_counter = 0;
@@ -1785,32 +1805,6 @@ static void hlk_reset_routine(void)
     }
 }
 
-static void bq76930_ship_mode(uint64_t curr_time)
-{
-    static uint64_t ship_prev_time = 0;
-    static bool ship_flag = false;
-    uint32_t ship_button;
-
-    ship_button = GPIO_PinRead(GPIO1, 0U);
-    if (!ship_button)
-    {
-        if (!ship_flag)
-        {
-            ship_flag = true;
-            ship_prev_time = curr_time;
-        }
-        if ((ship_prev_time != 0) && ((curr_time - ship_prev_time) > 5000))
-        {
-            bq_ctrl.sys_ctrl1_shut = true;
-        }
-    }
-    else
-    {
-        ship_prev_time = 0;
-        ship_flag = false;
-    }
-}
-
 /*!
  * @brief service function
  */
@@ -1825,9 +1819,7 @@ static void service_thread(void *arg)
         reset_routine(curr_time);
         watchdog_routine();
         led_routine();
-        charge_save_routine();
         hlk_reset_routine();
-        bq76930_ship_mode(curr_time);
         vTaskDelay(pdMS_TO_TICKS(100));
     }
 
@@ -1887,7 +1879,7 @@ int main(void)
 
     settings_init(&settings);
 
-    ina260_lock = CreateReadWriteLockPreferWriter();
+    charger_lock = CreateReadWriteLockPreferWriter();
 
     PRINTF("Build " __DATE__ " " __TIME__ "\r\n");
     PRINTF("CPU clock frequency = %u Hz\r\n", CLOCK_GetCpuClkFreq());
@@ -1902,13 +1894,10 @@ int main(void)
     if (sys_thread_new("serial_rs1", serial_thread, (void *)RS1, SERIAL_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
         LWIP_ASSERT("main(): Task creation failed.", 0);
 
-    //if (sys_thread_new("serial_rs2", serial_thread, (void *)RS2, SERIAL_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
-    //        LWIP_ASSERT("main(): Task creation failed.", 0);
-
-    if (sys_thread_new("tcp_server", tcp_server_thread, NULL, TCP_SERVER_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
+    if (sys_thread_new("serial_rs2", serial_thread, (void *)RS2, SERIAL_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
         LWIP_ASSERT("main(): Task creation failed.", 0);
 
-    if (sys_thread_new("i2c", i2c_thread, NULL, I2C_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
+    if (sys_thread_new("tcp_server", tcp_server_thread, NULL, TCP_SERVER_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
         LWIP_ASSERT("main(): Task creation failed.", 0);
 
     if (sys_thread_new("service", service_thread, NULL, 256, DEFAULT_THREAD_PRIO) == NULL)

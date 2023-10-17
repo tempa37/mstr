@@ -1,0 +1,135 @@
+<!DOCTYPE HTML SYSTEM>
+<html>
+
+<head>
+    <title>ПУЛЬСАР</title>
+    <meta content="text/html; charset=utf-8" http-equiv=Content-Type>
+    <link rel="stylesheet" type="text/css" href="httpsrv.css">
+
+    <script src="jquery.min.js"></script>
+</head>
+
+<body onload="window_onload()">
+    <div class="page_body">
+        <h2>Калибровка микросхем INA260</h2>
+        <form name="calibrout" action="calibrout.cgi" method="post">
+            <table style="width: 100%">
+                <tr>
+                    <th colspan="5" class="tbl">Выход</th>
+                </tr>
+                <tr>
+                    <td class="tbl" width="30%"></td>
+                    <td colspan="2" align="center" width="35%">
+                        <span style="font-weight:bold">Напряжение (мВ)</span>
+                    </td>
+                    <td colspan="2" align="center" width="35%">
+                        <span style="font-weight:bold">Ток (мА)</span>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="tbl"><span style="font-weight:bold">Измеренное значение</span></td>
+                    <td colspan="2" align="center">
+                        <span id="vout_1">15000</span>
+                    </td>
+                    <td colspan="2" align="center">
+                        <span id="cout_1">100</span>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="tbl"><span style="font-weight:bold">Пересчитанное значение</span></td>
+                    <td colspan="2" align="center">
+                        <span id="vout_2">15000</span>
+                    </td>
+                    <td colspan="2" align="center">
+                        <span id="cout_2">100</span>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="tbl"></td>
+                    <td align="center"><span style="font-weight:bold">Измеренное</span></td>
+                    <td align="center"><span style="font-weight:bold">Реальное</span></td>
+                    <td align="center"><span style="font-weight:bold">Измеренное</span></td>
+                    <td align="center"><span style="font-weight:bold">Реальное</span></td>
+                </tr>
+                <tr>
+                    <td class="tbl"><span style="font-weight:bold">Точка калибровки 1</span></td>
+                    <td align="center">
+                        <input type="text" id="volt_out_11" name="volt_out_11" value="0" size="6"></input>
+                    </td>
+                    <td align="center">
+                        <input type="text" id="volt_out_12" name="volt_out_12" value="0" size="6"></input>
+                    </td>
+                    <td align="center">
+                        <input type="text" id="curr_out_11" name="curr_out_11" value="0" size="6"></input>
+                    </td>
+                    <td align="center">
+                        <input type="text" id="curr_out_12" name="curr_out_12" value="0" size="6"></input>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="tbl"><span style="font-weight:bold">Точка калибровки 2</span></td>
+                    <td align="center">
+                        <input type="text" id="volt_out_21" name="volt_out_21" value="0" size="6"></input>
+                    </td>
+                    <td align="center">
+                        <input type="text" id="volt_out_22" name="volt_out_22" value="0" size="6"></input>
+                    </td>
+                    <td align="center">
+                        <input type="text" id="curr_out_21" name="curr_out_21" value="0" size="6"></input>
+                    </td>
+                    <td align="center">
+                        <input type="text" id="curr_out_22" name="curr_out_22" value="0" size="6"></input>
+                    </td>
+                </tr>
+            </table>
+            <br>
+            <input value="Отмена" type="reset"></input>
+            <input value="Применить" type="submit"></input>
+        </form>
+    </div>
+
+    <script type="text/javascript">
+        function window_onload() {
+            var calibr = {
+                <%calibr_ina260%>
+            };
+
+            Object.keys(calibr).forEach(function(id) {
+                var idx = 0;
+                Object.keys(calibr[id]).forEach(function(it) {
+                    idx++;
+                    var doc = document.getElementById(id+idx);
+                    if (id == "vout_" || id == "cout_")
+                        doc.textContent = calibr[id][it];
+                    else
+                        doc.value = calibr[id][it];
+                })
+            })
+        }
+
+        function get_json()
+        {
+            $.ajax({
+                url: "/jcalibr.cgi",
+                type: "GET",
+                dataType: "json",
+                contentType: "application/json",
+                success: function(data) {
+                    $.each(data, function(id) {
+                        var idx = 0;
+                        $.each(data[id], function(it) {
+                            idx++;
+                            $('#'+id+idx).text(data[id][it]);
+                        })
+                    })
+                }
+            });
+            setTimeout(get_json, 1000);
+        }
+
+        $(document).ready(function() {
+            setTimeout(get_json, 1000);
+        })
+    </script>
+</body>
+</html>

@@ -15,10 +15,10 @@
 #include "settings.h"
 #include "tcp_server.h"
 #include "read_write_lock.h"
-#include "ina260.h"
+#include "charger.h"
 #include "fsl_gpio.h"
 
-extern ReadWriteLock_t *ina260_lock;
+extern ReadWriteLock_t *charger_lock;
 
 AT_NONCACHEABLE_SECTION_INIT(edma_buff_t edma_buff[2]);
 SemaphoreHandle_t lpuart_event[2];
@@ -180,7 +180,7 @@ static void serial_mode_slave_routine(uint32_t port)
     LPUART_Type *base;
     lpuart_edma_handle_t *handle;
     uint16_t data[7];
-    ina_struct_t ina_temp;
+    charger_struct_t chg_temp;
 
     mb_data.rx = edma_buff[port].rx;
     mb_data.tx = edma_buff[port].tx;
@@ -208,15 +208,15 @@ static void serial_mode_slave_routine(uint32_t port)
         {
             modbus_rtu_read(port, &mb_data);
 
-            ReaderLock(ina260_lock);
-            ina_temp = ina;
-            ReaderUnlock(ina260_lock);
+            ReaderLock(charger_lock);
+            chg_temp = charger;
+            ReaderUnlock(charger_lock);
 
-            data[0] = (uint16_t)(INA260_VOLTAGE_FORMAT(ina_temp.load_data.voltage) * 1000.0);
-            data[1] = (uint16_t)(INA260_CURRENT_FORMAT(ina_temp.load_data.current) * 1000.0);
-            data[2] = ina_temp.info.level;
-            data[3] = ina_temp.info.source;
-            data[4] = ina_temp.info.mode;
+            data[0] = (uint16_t)(charger_calc_voltage(chg_temp.data.ina.voltage, calibr.ina_out));
+            data[1] = (uint16_t)(charger_calc_current(chg_temp.data.ina.current, calibr.ina_out));
+            data[2] = chg_temp.info.level;
+            data[3] = chg_temp.info.source;
+            data[4] = chg_temp.info.mode;
             data[5] = (GPIO_PinRead(GPIO2, 30U) == 0) ? true : false;
             data[6] = (GPIO_PinRead(GPIO1, 15U) == 0) ? true : false;
 
@@ -229,6 +229,63 @@ static void serial_mode_slave_routine(uint32_t port)
                 RS485(port, OUTPUT);
                 LPUART_SendEDMA(base, handle, &xfer[port].tx);
             }
+        }
+    }
+}
+
+static void serial_mode_master_routine(uint32_t port)
+{
+    modbus_data_t mb_data;
+    LPUART_Type *base;
+    lpuart_edma_handle_t *handle;
+    uint32_t response, len;
+    uint16_t data[23];
+
+    mb_data.rx = edma_buff[port].rx;
+    mb_data.tx = edma_buff[port].tx;
+    mb_data.data = data;
+
+    response = pdMS_TO_TICKS(settings.gateway[port].response);
+
+    switch (port) {
+    case RS1:
+        base = LPUART1;
+        handle = &LPUART1_LPUART_eDMA_Handle;
+        break;
+    case RS2:
+        base = LPUART2;
+        handle = &LPUART2_LPUART_eDMA_Handle;
+        break;
+    }
+
+    while (1)
+    {
+        len = modbus_rtu_master_request(0x01, 0, 23, &mb_data);
+
+        xfer[port].tx.data = edma_buff[port].tx;
+        xfer[port].tx.dataSize = len;
+
+        RS485(port, OUTPUT);
+        LPUART_SendEDMA(base, handle, &xfer[port].tx);
+
+        if (xSemaphoreTake(lpuart_event[port], response) == pdTRUE)
+        {
+            if (modbus_rtu_master_response(&mb_data) == 0)
+            {
+                WriterLock(charger_lock);
+                memcpy(&charger.data, data, sizeof(uint16_t) * 23);
+                charger.stat.error = false;
+                WriterUnlock(charger_lock);
+
+                charger_routine();
+            }
+            DELAY_MS(500);
+        }
+        else
+        {
+            WriterLock(charger_lock);
+            charger.stat.error = true;
+            WriterUnlock(charger_lock);
         }
     }
 }
@@ -346,6 +403,9 @@ void serial_routine(uint32_t port)
     case MODE_MODBUS_TCP_RTU:
     case MODE_MODBUS_RTU_TCP:
         serial_mode_gateway_routine(port);
+        break;
+    case MODE_MODBUS_RTU_MASTER:
+        serial_mode_master_routine(port);
         break;
     }
 }

@@ -13,11 +13,10 @@
 #define FLASH_AREA_SETTINGS_ADDR    0x00300000
 #define FLASH_AREA_CALIBR_ADDR      0x00301000
 #define FLASH_AREA_IDENTITY_ADDR    0x00302000
-#define FLASH_AREA_CHARGE_ADDR      0x00303000
 
 #define DEVICE_NAME         "PULSAR"
 #define HARDWARE_VER        "3.0"
-#define SOFTWARE_VER        "3.2"
+#define SOFTWARE_VER        "3.4"
 
 #define DEFAULT_IP_ADDR     "192.168.60.1"
 #define DEFAULT_NETMASK     "255.255.255.0"
@@ -33,7 +32,8 @@ typedef enum mode_enum {
     MODE_MODBUS_TCP_RTU,
     MODE_MODBUS_RTU_TCP,
     MODE_RAW_TCP,
-    MODE_MODBUS_RTU
+    MODE_MODBUS_RTU,
+    MODE_MODBUS_RTU_MASTER
 } mode_e;
 
 typedef struct info_struct {
@@ -71,27 +71,26 @@ typedef struct settings_struct {
     rtl_set_t rtl[3];
 } settings_t;
 
-typedef struct calibr_struct {
-    float capacity;
-    bool is_active;
-} calibr_t;//size = 5 bytes
-
 typedef struct identity_struct {
     uint16_t hw[2];
     uint16_t sn;
     uint8_t mac[2];
 } identity_t;//size = 8 bytes
 
-typedef struct charge_struct {
-    uint16_t key;
-    uint16_t level;
-    uint32_t addr;
-} charge_t;//size = 8 bytes
+typedef struct chg_calibr_struct {
+    uint16_t volt_x[2]; // chip measurement
+    uint16_t volt_y[2]; // actual value
+    uint16_t curr_x[2]; // chip measurement
+    uint16_t curr_y[2]; // actual value
+} chg_calibr_t;
+
+typedef struct calibr_struct {
+    chg_calibr_t ina_out;
+} calibr_t;
 
 extern settings_t settings;
 extern calibr_t calibr;
 extern identity_t identity;
-extern charge_t charge;
 
 void settings_init(settings_t *settings);
 int settings_save(settings_t *settings);
@@ -100,6 +99,5 @@ int settings_identity_save(identity_t *identity);
 int settings_reset(void);
 void settings_identity_settings(identity_t *identity, settings_t *settings);
 int settings_set_mac_address(uint8_t (*macAddr)[6]);
-int settings_charge_save(charge_t *charge);
 
 #endif /* _SETTINGS_H_ */

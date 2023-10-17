@@ -11,12 +11,10 @@
 #include "mflash_drv.h"
 #include "settings.h"
 #include "serial.h"
-#include "ina260.h"
 
 settings_t settings;
 calibr_t calibr;
 identity_t identity;
-charge_t charge;
 
 static const uint16_t crc16table[] = {
     0x0000, 0xC0C1, 0xC181, 0x0140, 0xC301, 0x03C0, 0x0280, 0xC241,
@@ -78,11 +76,6 @@ static uint16_t settings_crc_calibr(calibr_t *calibr)
 static uint16_t settings_crc_identity(identity_t *identity)
 {
     return crc((char *)identity, sizeof(identity_t));
-}
-
-static uint16_t settings_crc_charge(charge_t *charge)
-{
-    return crc((char *)charge, sizeof(charge_t));
 }
 
 static int32_t flash_read(uint32_t addr, uint32_t *buffer, uint32_t len)
@@ -223,33 +216,6 @@ static status_t settings_read_identity(identity_t *identity)
     return status;
 }
 
-static status_t settings_read_charge(uint32_t addr, charge_t *charge)
-{
-    status_t status;
-    uint32_t len;
-    uint16_t crc;
-
-    uint32_t buf[MFLASH_PAGE_SIZE / 4];
-    uint16_t *crc_p = (uint16_t *)((uint8_t *)buf + MFLASH_PAGE_SIZE - sizeof(uint16_t));
-    charge_t *charge_p = (charge_t *)((uint8_t *)buf);
-
-    len = sizeof(charge_t);
-    if (len > MFLASH_PAGE_SIZE)
-        return kStatus_InvalidArgument;
-
-    status = flash_read(addr, buf, MFLASH_PAGE_SIZE);
-    if (status != kStatus_Success)
-        return status;
-
-    crc = settings_crc_charge(charge_p);
-    if (crc != *crc_p)
-        return kStatus_Fail;
-
-    memcpy(charge, buf, sizeof(charge_t));
-
-    return status;
-}
-
 static status_t settings_write_config(settings_t *settings)
 {
     status_t status;
@@ -340,34 +306,6 @@ static status_t settings_write_identity(identity_t *identity)
     return status;
 }
 
-static status_t settings_write_charge(uint32_t addr, charge_t *charge)
-{
-    status_t status;
-    uint32_t len;
-
-    uint32_t buf[MFLASH_PAGE_SIZE / 4];
-    uint16_t *crc_p = (uint16_t *)((uint8_t *)buf + MFLASH_PAGE_SIZE - sizeof(uint16_t));
-
-    len = sizeof(charge_t);
-    if (len > MFLASH_PAGE_SIZE)
-        return kStatus_InvalidArgument;
-
-    memset(buf, 0xFF, MFLASH_PAGE_SIZE);
-    memcpy(buf, charge, sizeof(charge_t));
-    *crc_p = settings_crc_charge(charge);
-
-    status = mflash_drv_page_program(addr, buf);
-    if (status != kStatus_Success)
-        return status;
-
-    return status;
-}
-
-static status_t settings_charge_erase(void)
-{
-    return mflash_drv_sector_erase(FLASH_AREA_CHARGE_ADDR);
-}
-
 static void settings_set_default(settings_t *settings, network_t *net)
 {
     memset(settings, 0, sizeof(settings_t));
@@ -401,11 +339,11 @@ static void settings_set_default(settings_t *settings, network_t *net)
     settings->gateway[RS1].response = 2000;
     settings->gateway[RS1].id = 1;
 
-    settings->gateway[RS2].mode = MODE_MODBUS_RTU;
-    settings->gateway[RS2].port = 502;
-    settings->gateway[RS2].timeout = 5;
-    settings->gateway[RS2].response = 2000;
-    settings->gateway[RS2].id = 1;
+    settings->gateway[RS2].mode = MODE_MODBUS_RTU_MASTER;
+    settings->gateway[RS2].port = 0;
+    settings->gateway[RS2].timeout = 0;
+    settings->gateway[RS2].response = 500;
+    settings->gateway[RS2].id = 0;
 
     for (uint8_t idx = 0; idx < 3; idx++)
     {
@@ -415,14 +353,6 @@ static void settings_set_default(settings_t *settings, network_t *net)
         settings->rtl[idx].duplex = 1;
         settings->rtl[idx].speed = 100;
     }
-}
-
-static void settings_calibr_default(calibr_t *calibr)
-{
-    memset(calibr, 0, sizeof(calibr_t));
-
-    calibr->capacity = INA260_DEF_CAPACITY;
-    calibr->is_active = false;
 }
 
 static void settings_identity_default(identity_t *identity)
@@ -443,7 +373,7 @@ static void settings_calibr_init(calibr_t *calibr)
     status = settings_read_calibr(calibr);
     if (status != kStatus_Success)
     {
-        settings_calibr_default(calibr);
+        memset(calibr, 0, sizeof(calibr_t));
     }
 }
 
@@ -455,20 +385,6 @@ static void settings_identity_init(identity_t *identity)
     if (status != kStatus_Success)
     {
         settings_identity_default(identity);
-    }
-}
-
-static void settings_charge_init(charge_t *charge)
-{
-    status_t status;
-
-    for (uint32_t addr = FLASH_AREA_CHARGE_ADDR;
-            addr < (FLASH_AREA_CHARGE_ADDR + MFLASH_SECTOR_SIZE);
-            addr += MFLASH_PAGE_SIZE)
-    {
-        status = settings_read_charge(addr, charge);
-        if (status != kStatus_Success)
-            break;
     }
 }
 
@@ -521,7 +437,6 @@ void settings_init(settings_t *settings)
             settings_set_default(settings, NULL);
     }
     settings_identity_settings(&identity, settings);
-    settings_charge_init(&charge);
 }
 
 int settings_save(settings_t *settings)
@@ -551,36 +466,6 @@ int settings_identity_save(identity_t *identity)
     status_t status;
 
     status = settings_write_identity(identity);
-    if (status != kStatus_Success)
-        return -1;
-
-    return 0;
-}
-
-int settings_charge_save(charge_t *charge)
-{
-    status_t status;
-    uint32_t addr;
-    uint32_t last_addr;
-
-    last_addr = FLASH_AREA_CHARGE_ADDR + MFLASH_SECTOR_SIZE - MFLASH_PAGE_SIZE;
-
-    if ((charge->addr == last_addr) || (charge->addr == 0))
-        addr = FLASH_AREA_CHARGE_ADDR;
-    else
-        addr = charge->addr + MFLASH_PAGE_SIZE;
-
-    if (addr == FLASH_AREA_CHARGE_ADDR)
-    {
-        status = settings_charge_erase();
-        if (status != kStatus_Success)
-            return -1;
-    }
-
-    charge->addr = addr;
-    charge->key = 0x1234;
-
-    status = settings_write_charge(addr, charge);
     if (status != kStatus_Success)
         return -1;
 
