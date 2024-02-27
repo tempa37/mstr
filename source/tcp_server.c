@@ -146,8 +146,8 @@ void tcp_server_routine(int listen_sock)
             chg_temp = charger;
             ReaderUnlock(charger_lock);
 
-            data[0] = (uint16_t)(charger_calc_voltage(chg_temp.data.ina.voltage, calibr.ina_out));
-            data[1] = (uint16_t)(charger_calc_current(chg_temp.data.ina.current, calibr.ina_out));
+            data[0] = (uint16_t)(charger_calc_voltage(chg_temp.data.ina.voltage, chg_temp.data.cal));
+            data[1] = (uint16_t)(charger_calc_current(chg_temp.data.ina.current, chg_temp.data.cal));
             data[2] = chg_temp.info.level;
             data[3] = chg_temp.info.source;
             data[4] = chg_temp.info.mode;

@@ -18,6 +18,8 @@
 #include "charger.h"
 #include "fsl_gpio.h"
 
+#define SERIAL_REG_NUM      37
+
 extern ReadWriteLock_t *charger_lock;
 
 AT_NONCACHEABLE_SECTION_INIT(edma_buff_t edma_buff[2]);
@@ -212,8 +214,8 @@ static void serial_mode_slave_routine(uint32_t port)
             chg_temp = charger;
             ReaderUnlock(charger_lock);
 
-            data[0] = (uint16_t)(charger_calc_voltage(chg_temp.data.ina.voltage, calibr.ina_out));
-            data[1] = (uint16_t)(charger_calc_current(chg_temp.data.ina.current, calibr.ina_out));
+            data[0] = (uint16_t)(charger_calc_voltage(chg_temp.data.ina.voltage, chg_temp.data.cal));
+            data[1] = (uint16_t)(charger_calc_current(chg_temp.data.ina.current, chg_temp.data.cal));
             data[2] = chg_temp.info.level;
             data[3] = chg_temp.info.source;
             data[4] = chg_temp.info.mode;
@@ -239,7 +241,12 @@ static void serial_mode_master_routine(uint32_t port)
     LPUART_Type *base;
     lpuart_edma_handle_t *handle;
     uint32_t response, len;
-    uint16_t data[23];
+    uint16_t data[64];
+    bool bq_enable = false, ina_enable = false;
+    uint16_t calibr_val[12];
+    uint16_t calibr_addr[12] = {25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36};
+    int bq_idx = 0;
+    int ina_idx = 4;
 
     mb_data.rx = edma_buff[port].rx;
     mb_data.tx = edma_buff[port].tx;
@@ -260,7 +267,20 @@ static void serial_mode_master_routine(uint32_t port)
 
     while (1)
     {
-        len = modbus_rtu_master_request(0x01, 0, 23, &mb_data);
+        ReaderLock(charger_lock);
+        bq_enable = charger.bq_calibr_active;
+        ina_enable = charger.ina_calibr_active;
+        memcpy(calibr_val, charger.calibr_val, 12 * sizeof(uint16_t));
+        ReaderUnlock(charger_lock);
+
+        if (bq_enable)
+            len = modbus_rtu_master_output(0x01, calibr_addr[bq_idx],
+                                           calibr_val[bq_idx], &mb_data);
+        else if (ina_enable)
+            len = modbus_rtu_master_output(0x01, calibr_addr[ina_idx],
+                                           calibr_val[ina_idx], &mb_data);
+        else
+            len = modbus_rtu_master_request(0x01, 0, SERIAL_REG_NUM, &mb_data);
 
         xfer[port].tx.data = edma_buff[port].tx;
         xfer[port].tx.dataSize = len;
@@ -272,8 +292,34 @@ static void serial_mode_master_routine(uint32_t port)
         {
             if (modbus_rtu_master_response(&mb_data) == 0)
             {
+                if (bq_enable)
+                {
+                    if (bq_idx++ == 3)
+                    {
+                        bq_idx = 0;
+                        WriterLock(charger_lock);
+                        charger.bq_calibr_active = false;
+                        WriterUnlock(charger_lock);
+                    }
+                    DELAY_MS(10);
+                    continue;
+                }
+
+                if (ina_enable)
+                {
+                    if (ina_idx++ == 11)
+                    {
+                        ina_idx = 4;
+                        WriterLock(charger_lock);
+                        charger.ina_calibr_active = false;
+                        WriterUnlock(charger_lock);
+                    }
+                    DELAY_MS(10);
+                    continue;
+                }
+
                 WriterLock(charger_lock);
-                memcpy(&charger.data, data, sizeof(uint16_t) * 23);
+                memcpy(&charger.data, data, sizeof(uint16_t) * SERIAL_REG_NUM);
                 charger.stat.error = false;
                 WriterUnlock(charger_lock);
 

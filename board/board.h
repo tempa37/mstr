@@ -73,7 +73,7 @@
 #define BOARD_FLASH_SIZE (0x400000U)
 
 /*! @brief The ENET PHY address. */
-#define BOARD_ENET0_PHY_ADDRESS (0x00U) /* Phy address of enet port 0. */
+#define BOARD_ENET0_PHY_ADDRESS (0x07U) /* Phy address of enet port 0. */
 
 /* USB PHY condfiguration */
 #define BOARD_USB_PHY_D_CAL     (0x0CU)

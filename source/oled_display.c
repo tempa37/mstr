@@ -475,11 +475,11 @@ static void oled_display_set_params(float voltage, float current, int error)
         Paint_DrawString_EN(6, 70, "Uвых = ", &Courier12R, BLACK, WHITE);
         Paint_DrawString_EN(6, 84, "Iвых = ", &Courier12R, BLACK, WHITE);
 
-        sprintf(buffer, "%.1f В", voltage);
+        sprintf(buffer, "%.2f В", voltage);
         Paint_DrawString_EN(55, 70, buffer, &Courier12R, BLACK, WHITE);
 
         memset(buffer, 0, sizeof(buffer));
-        sprintf(buffer, "%.1f А", fabs(current));
+        sprintf(buffer, "%.2f А", fabs(current));
         Paint_DrawString_EN(55, 84, buffer, &Courier12R, BLACK, WHITE);
     }
     else if (error == 1)
@@ -570,13 +570,11 @@ static void oled_display_set_screen_one_changes(void)
     rs[0] = (GPIO_PinRead(GPIO2, 30U) == 0) ? true : false;
     rs[1] = (GPIO_PinRead(GPIO1, 15U) == 0) ? true : false;
 
-    voltage = (float)(charger_calc_voltage(chg_temp.data.ina.voltage, calibr.ina_out) / 1000.0);
-    current = (float)(charger_calc_current(chg_temp.data.ina.current, calibr.ina_out) / 1000.0);
+    voltage = (float)(charger_calc_voltage(chg_temp.data.ina.voltage, chg_temp.data.cal) / 1000.0);
+    current = (float)(charger_calc_current(chg_temp.data.ina.current, chg_temp.data.cal) / 1000.0);
 
     if (chg_temp.data.error & 0x02)
         err = 1;
-    if (chg_temp.stat.error)
-        err = 2;
 
     oled_display_set_params(voltage, current, err);
     oled_display_set_rs485(rs[0], rs[1]);

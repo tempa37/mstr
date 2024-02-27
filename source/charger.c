@@ -5,6 +5,8 @@
  *
  * Author: Ildar Valetov
  */
+#include <math.h>
+
 #include "peripherals.h"
 #include "fsl_debug_console.h"
 #include "FreeRTOS.h"
@@ -14,7 +16,9 @@
 #include "fsl_gpio.h"
 #include "charger.h"
 
-charger_struct_t charger;
+charger_struct_t charger = {
+        .stat.battery = true,
+};
 extern ReadWriteLock_t *charger_lock;
 
 static void charger_get_state(charger_struct_t *chg)
@@ -23,7 +27,6 @@ static void charger_get_state(charger_struct_t *chg)
     bool input_power;
     static uint8_t charge_full = 0;
     static uint8_t battery_fault = 0;
-    static double current_prev = 0;
 
     chg->stat.charge = false;
     chg->stat.power = false;
@@ -35,33 +38,28 @@ static void charger_get_state(charger_struct_t *chg)
         chg->stat.power = true;
         chg->stat.charge = true;
 
-        if (current_prev == 0)
+        if (chg->data.bq.cell_volt[0] < CHARGER_VBAT_LIM ||
+            chg->data.bq.cell_volt[1] < CHARGER_VBAT_LIM ||
+            chg->data.bq.cell_volt[4] < CHARGER_VBAT_LIM ||
+            chg->data.bq.cell_volt[5] < CHARGER_VBAT_LIM ||
+            chg->data.bq.cell_volt[6] < CHARGER_VBAT_LIM ||
+            chg->data.bq.cell_volt[9] < CHARGER_VBAT_LIM)
         {
-            current_prev = current;
+            if (battery_fault++ >= CHARGER_BAT_ERR_ATTEMPTS)
+            {
+                battery_fault = 0;
+                chg->stat.battery = false;
+            }
         }
         else
         {
-            if ((((uint16_t)(current * 1000) - (uint16_t)(current_prev * 1000)) == 0) &&
-                    ((current > 0) && (current < CHARGER_IBAT_ERROR)))
-            {
-                if (battery_fault++ >= 10)
-                {
-                    battery_fault = 0;
-                    //ina->charge.battery = false;
-                    chg->stat.battery = true;
-                }
-            }
-            else
-            {
-                battery_fault = 0;
-                chg->stat.battery = true;
-            }
-            current_prev = current;
+            battery_fault = 0;
+            chg->stat.battery = true;
         }
 
-        if (current <= CHARGER_IBAT_FULL)
+        if (fabs(current) <= CHARGER_IBAT_FULL)
         {
-            if (charge_full++ >= 10)
+            if (charge_full++ >= CHARGER_IBAT_FULL_ATTEMPTS)
             {
                 charge_full = 0;
                 chg->stat.is_full = true;
@@ -143,16 +141,20 @@ void charger_routine(void)
     WriterUnlock(charger_lock);
 }
 
-double charger_calc_voltage(double val, chg_calibr_t chg)
+double charger_calc_voltage(double val, charger_calibr_t cal)
 {
     double k, b;
     double result;
 
-    if (chg.volt_x[1] - chg.volt_x[0] == 0)
+    if (cal.ina.volt_x[1] - cal.ina.volt_x[0] == 0)
         return val;
 
-    k = (double)(chg.volt_y[1] - chg.volt_y[0]) / (double)(chg.volt_x[1] - chg.volt_x[0]);
-    b = (double)((double)(chg.volt_x[1] * chg.volt_y[0]) - (double)(chg.volt_x[0] * chg.volt_y[1])) / (double)(chg.volt_x[1] - chg.volt_x[0]);
+    k = (double)(cal.ina.volt_y[1] - cal.ina.volt_y[0]) /
+        (double)(cal.ina.volt_x[1] - cal.ina.volt_x[0]);
+
+    b = (double)((double)(cal.ina.volt_x[1] * cal.ina.volt_y[0]) -
+                 (double)(cal.ina.volt_x[0] * cal.ina.volt_y[1])) /
+        (double)(cal.ina.volt_x[1] - cal.ina.volt_x[0]);
 
     result = val * k + b;
     if (result < 1.0)
@@ -161,18 +163,22 @@ double charger_calc_voltage(double val, chg_calibr_t chg)
     return result;
 }
 
-double charger_calc_current(double val, chg_calibr_t chg)
+double charger_calc_current(double val, charger_calibr_t cal)
 {
     double k, b;
 
-    if (chg.curr_x[1] - chg.curr_x[0] == 0)
+    if ((int16_t)cal.ina.curr_x[1] - (int16_t)cal.ina.curr_x[0] == 0)
         return val;
 
     if ((val > -10.0) && (val < 10.0))
         return val;
 
-    k = (double)(chg.curr_y[1] - chg.curr_y[0]) / (double)(chg.curr_x[1] - chg.curr_x[0]);
-    b = (double)((double)(chg.curr_x[1] * chg.curr_y[0]) - (double)(chg.curr_x[0] * chg.curr_y[1])) / (double)(chg.curr_x[1] - chg.curr_x[0]);
+    k = (double)((int16_t)cal.ina.curr_y[1] - (int16_t)cal.ina.curr_y[0]) /
+        (double)((int16_t)cal.ina.curr_x[1] - (int16_t)cal.ina.curr_x[0]);
+
+    b = (double)((double)((int16_t)cal.ina.curr_x[1] * (int16_t)cal.ina.curr_y[0]) -
+                 (double)((int16_t)cal.ina.curr_x[0] * (int16_t)cal.ina.curr_y[1])) /
+        (double)((int16_t)cal.ina.curr_x[1] - (int16_t)cal.ina.curr_x[0]);
 
     return (val * k + b);
 }

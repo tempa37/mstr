@@ -44,7 +44,7 @@
 #define EXAMPLE_MDIO_OPS enet_ops
 
 /* PHY operations. */
-#define EXAMPLE_PHY_OPS /*phyksz8081_ops*/phyrtl8306_ops
+#define EXAMPLE_PHY_OPS phyksz8081_ops//phyrtl8306_ops
 
 /* Network interface initialization function. */
 #ifndef EXAMPLE_NETIF_INIT_FN

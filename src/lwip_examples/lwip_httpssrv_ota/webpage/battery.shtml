@@ -15,6 +15,10 @@
                 <th colspan="2" class="tbl">Информация о BQ76930</th>
             </tr>
             <tr>
+                <td class="tbl"><span style="font-weight:bold">Версия</span></td>
+                <td align="center"><span id="ver">1.00</span></td>
+            </tr>
+            <tr>
                 <td class="tbl" width="50%"><span style="font-weight:bold">SYS_STAT</span></td>
                 <td align="center"><span id="sys_stat">0</span></td>
             </tr>

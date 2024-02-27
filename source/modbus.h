@@ -3,9 +3,12 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <string.h>
 
 #define MODBUS_READ_HOLDING_REGS        0x03
+#define MODBUS_WRITE_HOLDING_REG        0x06
 #define MODBUS_ADU_WITHOUT_CRC_SIZE     6
+#define MODBUS_ADU_LEN                  8
 
 #define MODBUS_SLAVE_ID                 0
 #define MODBUS_FUNC_CODE                1
@@ -90,5 +93,6 @@ void modbus_slave_timeout(modbus_data_t *rtu, uint32_t *len);
 void modbus_rtu_tcp(modbus_data_t *tcp, modbus_data_t *rtu, uint32_t *len);
 uint32_t modbus_rtu_master_request(uint8_t id, uint16_t s_addr, uint16_t num, modbus_data_t *rtu);
 int modbus_rtu_master_response(modbus_data_t *rtu);
+uint32_t modbus_rtu_master_output(uint8_t id, uint16_t s_addr, uint16_t val, modbus_data_t *rtu);
 
 #endif /* _MODBUS_H_ */

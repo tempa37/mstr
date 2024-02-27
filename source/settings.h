@@ -16,7 +16,7 @@
 
 #define DEVICE_NAME         "PULSAR"
 #define HARDWARE_VER        "3.0"
-#define SOFTWARE_VER        "3.4"
+#define SOFTWARE_VER        "3.6"
 
 #define DEFAULT_IP_ADDR     "192.168.60.1"
 #define DEFAULT_NETMASK     "255.255.255.0"
@@ -77,24 +77,11 @@ typedef struct identity_struct {
     uint8_t mac[2];
 } identity_t;//size = 8 bytes
 
-typedef struct chg_calibr_struct {
-    uint16_t volt_x[2]; // chip measurement
-    uint16_t volt_y[2]; // actual value
-    uint16_t curr_x[2]; // chip measurement
-    uint16_t curr_y[2]; // actual value
-} chg_calibr_t;
-
-typedef struct calibr_struct {
-    chg_calibr_t ina_out;
-} calibr_t;
-
 extern settings_t settings;
-extern calibr_t calibr;
 extern identity_t identity;
 
 void settings_init(settings_t *settings);
 int settings_save(settings_t *settings);
-int settings_calibr_save(calibr_t *calibr);
 int settings_identity_save(identity_t *identity);
 int settings_reset(void);
 void settings_identity_settings(identity_t *identity, settings_t *settings);

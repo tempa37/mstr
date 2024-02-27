@@ -38,7 +38,7 @@
 
 /*! @brief PHY operations structure. */
 extern const phy_operations_t phyrtl8306_ops;
-extern mdio_handle_t *main_mdio_handle;
+//extern mdio_handle_t *main_mdio_handle;
 
 typedef struct rtl_status_struct {
     bool en;

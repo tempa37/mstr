@@ -429,7 +429,7 @@ uint32_t modbus_rtu_master_request(uint8_t id, uint16_t s_addr, uint16_t num, mo
 static modbus_status_t modbus_rtu_master_validate(modbus_data_t *rtu)
 {
     uint16_t crc, crc_rtu;
-    uint8_t nb;
+    uint8_t nb = MODBUS_ADU_WITHOUT_CRC_SIZE;
 
     if (rtu->rx[MODBUS_SLAVE_ID] != rtu->tx[MODBUS_SLAVE_ID])
         return MODBUS_SLAVE_ID_ERROR;
@@ -437,7 +437,9 @@ static modbus_status_t modbus_rtu_master_validate(modbus_data_t *rtu)
     if (rtu->rx[MODBUS_FUNC_CODE] != rtu->tx[MODBUS_FUNC_CODE])
         return MODBUS_FUNC_CODE_ERROR;
 
-    nb = 3 + rtu->rx[MODBUS_DATA_NUM];
+    if (rtu->rx[MODBUS_FUNC_CODE] == MODBUS_READ_HOLDING_REGS)
+        nb = 3 + rtu->rx[MODBUS_DATA_NUM];
+
     crc_rtu = (rtu->rx[nb] << 8) | rtu->rx[nb + 1];
 
     crc = modbus_crc(rtu->rx, nb);
@@ -456,6 +458,14 @@ int modbus_rtu_master_response(modbus_data_t *rtu)
     if (status != MODBUS_OK)
         return -1;
 
+    if (rtu->rx[MODBUS_FUNC_CODE] == MODBUS_WRITE_HOLDING_REG)
+    {
+        if (memcmp(rtu->rx, rtu->tx, MODBUS_ADU_LEN) == 0)
+            return 0;
+        else
+            return -1;
+    }
+
     len = rtu->rx[MODBUS_DATA_NUM] / 2;
 
     for (uint8_t idx = 0; idx < len; idx++)
@@ -464,4 +474,24 @@ int modbus_rtu_master_response(modbus_data_t *rtu)
     }
 
     return 0;
+}
+
+uint32_t modbus_rtu_master_output(uint8_t id, uint16_t s_addr, uint16_t val, modbus_data_t *rtu)
+{
+    uint16_t crc;
+    uint32_t len;
+
+    rtu->tx[MODBUS_SLAVE_ID] = id;
+    rtu->tx[MODBUS_FUNC_CODE] = MODBUS_WRITE_HOLDING_REG;
+    rtu->tx[MODBUS_FUNC_CODE + 1] = (uint8_t)((s_addr & 0xFF00) >> 8);
+    rtu->tx[MODBUS_FUNC_CODE + 2] = (uint8_t)(s_addr & 0x00FF);
+    rtu->tx[MODBUS_FUNC_CODE + 3] = (uint8_t)((val & 0xFF00) >> 8);
+    rtu->tx[MODBUS_FUNC_CODE + 4] = (uint8_t)(val & 0x00FF);
+
+    crc = modbus_crc(rtu->tx, 6);
+    rtu->tx[MODBUS_FUNC_CODE + 5] = (uint8_t)((crc & 0xFF00) >> 8);
+    rtu->tx[MODBUS_FUNC_CODE + 6] = (uint8_t)(crc & 0x00FF);
+
+    len = 8;
+    return len;
 }

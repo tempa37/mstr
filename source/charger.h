@@ -4,7 +4,10 @@
 #include "settings.h"
 
 #define CHARGER_IBAT_FULL           (0.1)
-#define CHARGER_IBAT_ERROR          (0.005)
+#define CHARGER_VBAT_LIM            (2500)
+
+#define CHARGER_IBAT_FULL_ATTEMPTS  10
+#define CHARGER_BAT_ERR_ATTEMPTS    10
 
 typedef struct ina_data_struct {
     uint16_t conf;
@@ -22,6 +25,19 @@ typedef struct bq_data_struct {
     uint16_t ship_mode;
 } bq_data_t;
 
+typedef struct {
+    struct {
+        uint16_t curr_x[2]; // chip measurement
+        uint16_t curr_y[2]; // actual value
+    } bq;
+    struct {
+        uint16_t curr_x[2]; // chip measurement
+        uint16_t curr_y[2]; // actual value
+        uint16_t volt_x[2]; // chip measurement
+        uint16_t volt_y[2]; // actual value
+    } ina;
+} charger_calibr_t;
+
 typedef struct charger_data_struct {
     ina_data_t ina;
     bq_data_t bq;
@@ -29,6 +45,9 @@ typedef struct charger_data_struct {
     uint16_t soc;
     uint16_t soc_addr;
     uint16_t error;
+    uint16_t version;
+    uint16_t bq_curr_raw;
+    charger_calibr_t cal;
 } charger_data_t;
 
 typedef struct charger_stat_struct {
@@ -62,12 +81,15 @@ typedef struct charger_struct {
     charger_data_t data;
     charger_stat_t stat;
     charger_info_t info;
+    bool bq_calibr_active;
+    bool ina_calibr_active;
+    uint16_t calibr_val[12];
 } charger_struct_t;
 
 extern charger_struct_t charger;
 
 void charger_routine(void);
-double charger_calc_voltage(double val, chg_calibr_t chg);
-double charger_calc_current(double val, chg_calibr_t chg);
+double charger_calc_voltage(double val, charger_calibr_t cal);
+double charger_calc_current(double val, charger_calibr_t cal);
 
 #endif /* _CHARGER_H_ */

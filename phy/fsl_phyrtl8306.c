@@ -68,7 +68,7 @@ const phy_operations_t phyrtl8306_ops = {.phyInit            = PHY_RTL8306_Init,
                                          .setLinkSpeedDuplex = PHY_RTL8306_SetLinkSpeedDuplex,
                                          .enableLoopback     = PHY_RTL8306_EnableLoopback};
 
-mdio_handle_t *main_mdio_handle;
+//mdio_handle_t *main_mdio_handle;
 
 /*******************************************************************************
  * Code
@@ -82,7 +82,7 @@ status_t PHY_RTL8306_Init(phy_handle_t *handle, const phy_config_t *config)
 
     /* Init MDIO interface. */
     MDIO_Init(handle->mdioHandle);
-    main_mdio_handle = handle->mdioHandle;
+    //main_mdio_handle = handle->mdioHandle;
 
     /* Assign phy address. */
     handle->phyAddr = config->phyAddr;

@@ -88,6 +88,7 @@ static int cgi_restart(HTTPSRV_CGI_REQ_STRUCT *param);
 static int cgi_serial_settings(HTTPSRV_CGI_REQ_STRUCT *param);
 static int cgi_switch_settings(HTTPSRV_CGI_REQ_STRUCT *param);
 static int cgi_calibr_out(HTTPSRV_CGI_REQ_STRUCT *param);
+static int cgi_calibr_bat(HTTPSRV_CGI_REQ_STRUCT *param);
 static int cgi_calibr_json(HTTPSRV_CGI_REQ_STRUCT *param);
 
 static int ssi_ota_status(HTTPSRV_SSI_PARAM_STRUCT *param);
@@ -146,6 +147,7 @@ const HTTPSRV_CGI_LINK_STRUCT cgi_lnk_tbl[] = {
     {"serial", cgi_serial_settings},
     {"switch", cgi_switch_settings},
     {"calibrout", cgi_calibr_out},
+    {"calibrbat", cgi_calibr_bat},
     {"jcalibr", cgi_calibr_json},
     {0, 0} // DO NOT REMOVE - last item - end of table
 };
@@ -256,8 +258,8 @@ static int ssi_main_status(HTTPSRV_SSI_PARAM_STRUCT *param)
             settings.network.mac, SOFTWARE_VER,
             settings.info.hw_ver, settings.info.sn,
             uptime, chg_temp.info.level,
-            (charger_calc_voltage(chg_temp.data.ina.voltage, calibr.ina_out) / 1000.0),
-            (charger_calc_current(chg_temp.data.ina.current, calibr.ina_out) / 1000.0),
+            (charger_calc_voltage(chg_temp.data.ina.voltage, chg_temp.data.cal) / 1000.0),
+            (charger_calc_current(chg_temp.data.ina.current, chg_temp.data.cal) / 1000.0),
             rs[0], rs[1], chg_temp.info.source,
             chg_temp.info.mode, ((chg_temp.data.error & 0x02) >> 1));
 
@@ -332,7 +334,7 @@ static int ssi_bq76930_status(HTTPSRV_SSI_PARAM_STRUCT *param)
     sprintf(buf, "\"sys_stat\":\"0x%02X\",\"cellbal\":\"0x%02X\","
             "\"vc1\":%.3f,\"vc2\":%.3f,\"vc3\":%.3f,\"vc4\":%.3f,"
             "\"vc5\":%.3f,\"vc6\":%.3f,\"vc7\":%.3f,\"vc8\":%.3f,\"vc9\":%.3f,"
-            "\"vc10\":%.3f,\"vbat\":%.3f,\"cc\":%.3f,\"cap\":%u",
+            "\"vc10\":%.3f,\"vbat\":%.3f,\"cc\":%.3f,\"cap\":%u,\"ver\":%u.%u",
             chg_temp.data.bq.status, chg_temp.data.bq.balance,
             (float)(chg_temp.data.bq.cell_volt[0] / 1000.0),
             (float)(chg_temp.data.bq.cell_volt[1] / 1000.0),
@@ -346,7 +348,8 @@ static int ssi_bq76930_status(HTTPSRV_SSI_PARAM_STRUCT *param)
             (float)(chg_temp.data.bq.cell_volt[9] / 1000.0),
             (float)(chg_temp.data.bq.voltage / 1000.0),
             (float)((int16_t)chg_temp.data.bq.current / 1000.0),
-            chg_temp.data.capacity);
+            chg_temp.data.capacity,
+            (chg_temp.data.version >> 8), (chg_temp.data.version & 0xFF));
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
@@ -403,16 +406,24 @@ static int ssi_calibr_ina260(HTTPSRV_SSI_PARAM_STRUCT *param)
 
     memset(buf, 0, sizeof(buf));
 
-    sprintf(buf, "\"vout_\":[%u,%u],\"cout_\":[%u,%u],\"volt_out_1\":[%u,%u],"
-            "\"volt_out_2\":[%u,%u],\"curr_out_1\":[%u,%u],\"curr_out_2\":[%u,%u]",
+    sprintf(buf, "\"vout_\":[%u,%u],\"cout_\":[%d,%d],\"volt_out_1\":[%u,%u],"
+            "\"volt_out_2\":[%u,%u],\"curr_out_1\":[%d,%d],\"curr_out_2\":[%d,%d],"
+            "\"cbat_\":[%d,%d],\"curr_bat_1\":[%d,%d],\"curr_bat_2\":[%d,%d]",
             (uint16_t)(chg_temp.data.ina.voltage),
-            (uint16_t)(charger_calc_voltage(chg_temp.data.ina.voltage, calibr.ina_out)),
-            (uint16_t)(chg_temp.data.ina.current),
-            (uint16_t)(charger_calc_current(chg_temp.data.ina.current, calibr.ina_out)),
-            calibr.ina_out.volt_x[0], calibr.ina_out.volt_y[0],
-            calibr.ina_out.volt_x[1], calibr.ina_out.volt_y[1],
-            calibr.ina_out.curr_x[0], calibr.ina_out.curr_y[0],
-            calibr.ina_out.curr_x[1], calibr.ina_out.curr_y[1]);
+            (uint16_t)(charger_calc_voltage(chg_temp.data.ina.voltage, chg_temp.data.cal)),
+            (int16_t)(chg_temp.data.ina.current),
+            (int16_t)(charger_calc_current(chg_temp.data.ina.current, chg_temp.data.cal)),
+            chg_temp.data.cal.ina.volt_x[0], chg_temp.data.cal.ina.volt_y[0],
+            chg_temp.data.cal.ina.volt_x[1], chg_temp.data.cal.ina.volt_y[1],
+            (int16_t)chg_temp.data.cal.ina.curr_x[0],
+            (int16_t)chg_temp.data.cal.ina.curr_y[0],
+            (int16_t)chg_temp.data.cal.ina.curr_x[1],
+            (int16_t)chg_temp.data.cal.ina.curr_y[1],
+            (int16_t)chg_temp.data.bq_curr_raw, (int16_t)chg_temp.data.bq.current,
+            (int16_t)chg_temp.data.cal.bq.curr_x[0],
+            (int16_t)chg_temp.data.cal.bq.curr_y[0],
+            (int16_t)chg_temp.data.cal.bq.curr_x[1],
+            (int16_t)chg_temp.data.cal.bq.curr_y[1]);
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
@@ -1475,6 +1486,7 @@ static int cgi_calibr_out(HTTPSRV_CGI_REQ_STRUCT *param)
         uint32_t read;
         char buffer[CGI_DATA_LENGTH_MAX] = {0};
         char cgi_data[MIN_BUF_SIZE * 2];
+        charger_calibr_t cal;
 
         length = param->content_length;
         read = HTTPSRV_cgi_read(param->ses_handle, buffer, (length > sizeof(buffer)) ? sizeof(buffer) : length);
@@ -1483,37 +1495,113 @@ static int cgi_calibr_out(HTTPSRV_CGI_REQ_STRUCT *param)
         {
             memset(cgi_data, 0, sizeof(cgi_data));
             cgi_get_varval(buffer, "volt_out_11", cgi_data, sizeof(cgi_data));
-            calibr.ina_out.volt_x[0] = strtoul(cgi_data, NULL, 10);
+            cal.ina.volt_x[0] = strtoul(cgi_data, NULL, 10);
 
             memset(cgi_data, 0, sizeof(cgi_data));
             cgi_get_varval(buffer, "volt_out_12", cgi_data, sizeof(cgi_data));
-            calibr.ina_out.volt_y[0] = strtoul(cgi_data, NULL, 10);
+            cal.ina.volt_y[0] = strtoul(cgi_data, NULL, 10);
 
             memset(cgi_data, 0, sizeof(cgi_data));
             cgi_get_varval(buffer, "volt_out_21", cgi_data, sizeof(cgi_data));
-            calibr.ina_out.volt_x[1] = strtoul(cgi_data, NULL, 10);
+            cal.ina.volt_x[1] = strtoul(cgi_data, NULL, 10);
 
             memset(cgi_data, 0, sizeof(cgi_data));
             cgi_get_varval(buffer, "volt_out_22", cgi_data, sizeof(cgi_data));
-            calibr.ina_out.volt_y[1] = strtoul(cgi_data, NULL, 10);
+            cal.ina.volt_y[1] = strtoul(cgi_data, NULL, 10);
 
             memset(cgi_data, 0, sizeof(cgi_data));
             cgi_get_varval(buffer, "curr_out_11", cgi_data, sizeof(cgi_data));
-            calibr.ina_out.curr_x[0] = strtoul(cgi_data, NULL, 10);
+            cal.ina.curr_x[0] = (uint16_t)strtol(cgi_data, NULL, 10);
 
             memset(cgi_data, 0, sizeof(cgi_data));
             cgi_get_varval(buffer, "curr_out_12", cgi_data, sizeof(cgi_data));
-            calibr.ina_out.curr_y[0] = strtoul(cgi_data, NULL, 10);
+            cal.ina.curr_y[0] = (uint16_t)strtol(cgi_data, NULL, 10);
 
             memset(cgi_data, 0, sizeof(cgi_data));
             cgi_get_varval(buffer, "curr_out_21", cgi_data, sizeof(cgi_data));
-            calibr.ina_out.curr_x[1] = strtoul(cgi_data, NULL, 10);
+            cal.ina.curr_x[1] = (uint16_t)strtol(cgi_data, NULL, 10);
 
             memset(cgi_data, 0, sizeof(cgi_data));
             cgi_get_varval(buffer, "curr_out_22", cgi_data, sizeof(cgi_data));
-            calibr.ina_out.curr_y[1] = strtoul(cgi_data, NULL, 10);
+            cal.ina.curr_y[1] = (uint16_t)strtol(cgi_data, NULL, 10);
 
-            settings_calibr_save(&calibr);
+            WriterLock(charger_lock);
+            charger.calibr_val[4] = cal.ina.curr_x[0];
+            charger.calibr_val[5] = cal.ina.curr_x[1];
+            charger.calibr_val[6] = cal.ina.curr_y[0];
+            charger.calibr_val[7] = cal.ina.curr_y[1];
+            charger.calibr_val[8] = cal.ina.volt_x[0];
+            charger.calibr_val[9] = cal.ina.volt_x[1];
+            charger.calibr_val[10] = cal.ina.volt_y[0];
+            charger.calibr_val[11] = cal.ina.volt_y[1];
+            charger.ina_calibr_active = true;
+            charger.data.cal.ina = cal.ina;
+            WriterUnlock(charger_lock);
+        }
+
+        /* Write the response using chunked transmission coding. */
+        response.content_type = HTTPSRV_CONTENT_TYPE_HTML;
+        /* Set content length to -1 to indicate unknown content length. */
+        response.content_length = -1;
+        response.data           = "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0 Transitional//EN\">";
+        response.data_length    = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data        = "<html><head><title>Success</title>";
+        response.data_length = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data        = "<meta http-equiv=\"refresh\" content=\"0; url=calibr.shtml\"></head><body></body></html>";
+        response.data_length = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data_length = 0;
+        HTTPSRV_cgi_write(&response);
+    }
+
+    return (response.content_length);
+}
+
+static int cgi_calibr_bat(HTTPSRV_CGI_REQ_STRUCT *param)
+{
+    HTTPSRV_CGI_RES_STRUCT response = {0};
+    response.ses_handle             = param->ses_handle;
+    response.status_code            = HTTPSRV_CODE_OK;
+
+    if (param->request_method == HTTPSRV_REQ_POST)
+    {
+        uint32_t length = 0;
+        uint32_t read;
+        char buffer[CGI_DATA_LENGTH_MAX] = {0};
+        char cgi_data[MIN_BUF_SIZE * 2];
+        charger_calibr_t cal;
+
+        length = param->content_length;
+        read = HTTPSRV_cgi_read(param->ses_handle, buffer, (length > sizeof(buffer)) ? sizeof(buffer) : length);
+
+        if (read > 0)
+        {
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "curr_bat_11", cgi_data, sizeof(cgi_data));
+            cal.bq.curr_x[0] = (uint16_t)strtol(cgi_data, NULL, 10);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "curr_bat_12", cgi_data, sizeof(cgi_data));
+            cal.bq.curr_y[0] = (uint16_t)strtol(cgi_data, NULL, 10);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "curr_bat_21", cgi_data, sizeof(cgi_data));
+            cal.bq.curr_x[1] = (uint16_t)strtol(cgi_data, NULL, 10);
+
+            memset(cgi_data, 0, sizeof(cgi_data));
+            cgi_get_varval(buffer, "curr_bat_22", cgi_data, sizeof(cgi_data));
+            cal.bq.curr_y[1] = (uint16_t)strtol(cgi_data, NULL, 10);
+
+            WriterLock(charger_lock);
+            charger.calibr_val[0] = cal.bq.curr_x[0];
+            charger.calibr_val[1] = cal.bq.curr_x[1];
+            charger.calibr_val[2] = cal.bq.curr_y[0];
+            charger.calibr_val[3] = cal.bq.curr_y[1];
+            charger.bq_calibr_active = true;
+            charger.data.cal.bq = cal.bq;
+            WriterUnlock(charger_lock);
         }
 
         /* Write the response using chunked transmission coding. */
@@ -1552,11 +1640,13 @@ static int cgi_calibr_json(HTTPSRV_CGI_REQ_STRUCT *param)
         chg_temp = charger;
         ReaderUnlock(charger_lock);
 
-        sprintf(buffer, "{\"vout_\":[%u,%u],\"cout_\":[%u,%u]}",
+        sprintf(buffer, "{\"vout_\":[%u,%u],\"cout_\":[%d,%d],\"cbat_\":[%d,%d]}",
                 (uint16_t)(chg_temp.data.ina.voltage),
-                (uint16_t)(charger_calc_voltage(chg_temp.data.ina.voltage, calibr.ina_out)),
-                (uint16_t)(chg_temp.data.ina.current),
-                (uint16_t)(charger_calc_current(chg_temp.data.ina.current, calibr.ina_out)));
+                (uint16_t)(charger_calc_voltage(chg_temp.data.ina.voltage, chg_temp.data.cal)),
+                (int16_t)(chg_temp.data.ina.current),
+                (int16_t)(charger_calc_current(chg_temp.data.ina.current, chg_temp.data.cal)),
+                (int16_t)chg_temp.data.bq_curr_raw,
+                (int16_t)chg_temp.data.bq.current);
 
         response.content_type   = HTTPSRV_CONTENT_TYPE_PLAIN;
         response.data           = buffer;
@@ -1854,7 +1944,7 @@ int main(void)
 
     NVIC_SetPriority(LPI2C1_IRQn, 7);
 
-    IOMUXC_EnableMode(IOMUXC_GPR, kIOMUXC_GPR_ENET1RefClkMode, true);
+    IOMUXC_EnableMode(IOMUXC_GPR, kIOMUXC_GPR_ENET1TxClkOutputDir, true);
 
     /* ENET_RST */
     GPIO_WritePinOutput(GPIO1, 2, 0);
