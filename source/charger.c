@@ -137,7 +137,8 @@ void charger_routine(void)
     charger_process(&chg_tmp);
 
     WriterLock(charger_lock);
-    charger = chg_tmp;
+    charger.stat = chg_tmp.stat;
+    charger.info = chg_tmp.info;
     WriterUnlock(charger_lock);
 }
 
