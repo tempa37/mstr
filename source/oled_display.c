@@ -575,6 +575,8 @@ static void oled_display_set_screen_one_changes(void)
 
     if (chg_temp.data.error & 0x02)
         err = 1;
+    if (chg_temp.stat.error)
+        err = 2;
 
     oled_display_set_params(voltage, current, err);
     oled_display_set_rs485(rs[0], rs[1]);

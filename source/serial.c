@@ -322,8 +322,6 @@ static void serial_mode_master_routine(uint32_t port)
                 memcpy(&charger.data, data, sizeof(uint16_t) * SERIAL_REG_NUM);
                 charger.stat.error = false;
                 WriterUnlock(charger_lock);
-
-                charger_routine();
             }
             DELAY_MS(500);
         }
@@ -331,8 +329,10 @@ static void serial_mode_master_routine(uint32_t port)
         {
             WriterLock(charger_lock);
             charger.stat.error = true;
+            charger.data.error = 0x03;
             WriterUnlock(charger_lock);
         }
+        charger_routine();
     }
 }
 

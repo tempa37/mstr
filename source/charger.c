@@ -146,6 +146,14 @@ double charger_calc_voltage(double val, charger_calibr_t cal)
 {
     double k, b;
     double result;
+    charger_struct_t chg_tmp;
+
+    ReaderLock(charger_lock);
+    chg_tmp = charger;
+    ReaderUnlock(charger_lock);
+
+    if (chg_tmp.stat.error || (chg_tmp.data.error & 0x02))
+        return 0;
 
     if (cal.ina.volt_x[1] - cal.ina.volt_x[0] == 0)
         return val;
@@ -167,6 +175,14 @@ double charger_calc_voltage(double val, charger_calibr_t cal)
 double charger_calc_current(double val, charger_calibr_t cal)
 {
     double k, b;
+    charger_struct_t chg_tmp;
+
+    ReaderLock(charger_lock);
+    chg_tmp = charger;
+    ReaderUnlock(charger_lock);
+
+    if (chg_tmp.stat.error || (chg_tmp.data.error & 0x02))
+        return 0;
 
     if ((int16_t)cal.ina.curr_x[1] - (int16_t)cal.ina.curr_x[0] == 0)
         return val;
