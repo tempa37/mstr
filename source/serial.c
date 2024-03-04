@@ -26,6 +26,8 @@ AT_NONCACHEABLE_SECTION_INIT(edma_buff_t edma_buff[2]);
 SemaphoreHandle_t lpuart_event[2];
 xfer_t xfer[2];
 
+void serial_callback(uint16_t reg, uint16_t val);
+
 static inline void serial_edma_read(LPUART_Type *base, lpuart_edma_handle_t *handle, uint32_t port)
 {
     RS485(port, INPUT);
@@ -181,7 +183,7 @@ static void serial_mode_slave_routine(uint32_t port)
     uint32_t len;
     LPUART_Type *base;
     lpuart_edma_handle_t *handle;
-    uint16_t data[7];
+    uint16_t data[10] = {0};
     charger_struct_t chg_temp;
 
     mb_data.rx = edma_buff[port].rx;
@@ -215,14 +217,14 @@ static void serial_mode_slave_routine(uint32_t port)
             ReaderUnlock(charger_lock);
 
             data[0] = (uint16_t)(charger_calc_voltage(chg_temp.data.ina.voltage, chg_temp.data.cal));
-            data[1] = (uint16_t)(charger_calc_current(chg_temp.data.ina.current, chg_temp.data.cal));
+            data[1] = (uint16_t)(charger_calc_current((int16_t)chg_temp.data.ina.current, chg_temp.data.cal));
             data[2] = chg_temp.info.level;
             data[3] = chg_temp.info.source;
             data[4] = chg_temp.info.mode;
             data[5] = (GPIO_PinRead(GPIO2, 30U) == 0) ? true : false;
-            data[6] = (GPIO_PinRead(GPIO1, 15U) == 0) ? true : false;
+            data[6] = (GPIO_PinRead(GPIO1, 0U) == 0) ? true : false;
 
-            len = modbus_rtu_response(&mb_data);
+            len = modbus_rtu_response(&mb_data, serial_callback);
             if (len)
             {
                 xfer[port].tx.data = edma_buff[port].tx;
@@ -452,6 +454,18 @@ void serial_routine(uint32_t port)
         break;
     case MODE_MODBUS_RTU_MASTER:
         serial_mode_master_routine(port);
+        break;
+    }
+}
+
+void serial_callback(uint16_t reg, uint16_t val)
+{
+    switch (reg) {
+    case 6:
+        if (val)
+            GPIO_PinWrite(GPIO1, 0U, 0);
+        else
+            GPIO_PinWrite(GPIO1, 0U, 1);
         break;
     }
 }

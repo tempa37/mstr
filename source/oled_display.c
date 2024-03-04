@@ -571,7 +571,7 @@ static void oled_display_set_screen_one_changes(void)
     rs[1] = (GPIO_PinRead(GPIO1, 15U) == 0) ? true : false;
 
     voltage = (float)(charger_calc_voltage(chg_temp.data.ina.voltage, chg_temp.data.cal) / 1000.0);
-    current = (float)(charger_calc_current(chg_temp.data.ina.current, chg_temp.data.cal) / 1000.0);
+    current = (float)(charger_calc_current((int16_t)chg_temp.data.ina.current, chg_temp.data.cal) / 1000.0);
 
     if (chg_temp.data.error & 0x02)
         err = 1;

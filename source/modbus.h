@@ -52,7 +52,10 @@ struct modbus_rtu {
     uint8_t slave_id;
     uint8_t func_code;
     uint16_t reg_addr;
-    uint16_t reg_num;
+    union {
+        uint16_t reg_num;
+        uint16_t reg_val;
+    };
     uint16_t crc;
 } __attribute__((packed));
 
@@ -63,12 +66,15 @@ struct modbus_tcp {
     uint8_t unit_id;
     uint8_t func_code;
     uint16_t reg_addr;
-    uint16_t reg_num;
+    union {
+        uint16_t reg_num;
+        uint16_t reg_val;
+    };
 } __attribute__((packed));
 
 typedef struct modbus_settings {
     uint8_t slave_id;
-    uint8_t func_code;
+    uint8_t func_code[2];
     uint16_t reg_addr_start;
     uint16_t reg_num_max;
 } modbus_settings_t;
@@ -82,9 +88,9 @@ typedef struct modbus_data {
 } modbus_data_t;
 
 void modbus_rtu_read(uint32_t port, modbus_data_t *mbd);
-uint32_t modbus_rtu_response(modbus_data_t *mbd);
+uint32_t modbus_rtu_response(modbus_data_t *mbd, void (*set_callback)(uint16_t reg, uint16_t val));
 void modbus_tcp_read(modbus_data_t *mbd);
-uint32_t modbus_tcp_response(modbus_data_t *mbd);
+uint32_t modbus_tcp_response(modbus_data_t *mbd, void (*set_callback)(uint16_t reg, uint16_t val));
 void modbus_set_slave_id(uint32_t port, uint8_t id);
 void modbus_tcp_rtu(modbus_data_t *tcp, modbus_data_t *rtu, uint32_t *len);
 bool modbus_crc_check(modbus_data_t *rtu, uint32_t *len);

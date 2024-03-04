@@ -22,6 +22,8 @@ extern ReadWriteLock_t *charger_lock;
 static uint8_t tcp_rx_buff[TCP_BUFF_SIZE];
 static uint8_t tcp_tx_buff[TCP_BUFF_SIZE];
 
+void tcp_server_callback(uint16_t reg, uint16_t val);
+
 int tcp_server_create_socket(uint16_t port)
 {
     struct sockaddr_storage dest_addr;
@@ -111,7 +113,7 @@ void tcp_server_routine(int listen_sock)
     int sock_state, client_sock, nbr;
     modbus_data_t mb_data;
     uint32_t len;
-    uint16_t data[7];
+    uint16_t data[10] = {0};
     charger_struct_t chg_temp;
 
     recv_tv.tv_sec = 30;
@@ -147,14 +149,14 @@ void tcp_server_routine(int listen_sock)
             ReaderUnlock(charger_lock);
 
             data[0] = (uint16_t)(charger_calc_voltage(chg_temp.data.ina.voltage, chg_temp.data.cal));
-            data[1] = (uint16_t)(charger_calc_current(chg_temp.data.ina.current, chg_temp.data.cal));
+            data[1] = (uint16_t)(charger_calc_current((int16_t)chg_temp.data.ina.current, chg_temp.data.cal));
             data[2] = chg_temp.info.level;
             data[3] = chg_temp.info.source;
             data[4] = chg_temp.info.mode;
             data[5] = (GPIO_PinRead(GPIO2, 30U) == 0) ? true : false;
-            data[6] = (GPIO_PinRead(GPIO1, 15U) == 0) ? true : false;
+            data[6] = (GPIO_PinRead(GPIO1, 0U) == 0) ? true : false;
 
-            len = modbus_tcp_response(&mb_data);
+            len = modbus_tcp_response(&mb_data, tcp_server_callback);
             if (len)
                 sock_state = SOCK_WRITE;
             break;
@@ -173,5 +175,17 @@ void tcp_server_routine(int listen_sock)
             sock_state = SOCK_ACCEPT;
             break;
         }
+    }
+}
+
+void tcp_server_callback(uint16_t reg, uint16_t val)
+{
+    switch (reg) {
+    case 6:
+        if (val)
+            GPIO_PinWrite(GPIO1, 0U, 0);
+        else
+            GPIO_PinWrite(GPIO1, 0U, 1);
+        break;
     }
 }

@@ -10,9 +10,9 @@
 
 static modbus_settings_t mb_set = {
     .slave_id = 0x01,
-    .func_code = MODBUS_READ_HOLDING_REGS,
+    .func_code = { MODBUS_READ_HOLDING_REGS, MODBUS_WRITE_HOLDING_REG },
     .reg_addr_start = 0,
-    .reg_num_max = 6
+    .reg_num_max = 10
 };
 
 static uint8_t rtu_id[2] = {0x01, 0x01};
@@ -52,6 +52,12 @@ static const uint16_t crc16table[] = {
     0x8201, 0x42C0, 0x4380, 0x8341, 0x4100, 0x81C1, 0x8081, 0x4040
 };
 
+static void modbus_tcp_set_reg(modbus_data_t *mbd, struct modbus_tcp *recv,
+                               void (*set_callback)(uint16_t reg, uint16_t val));
+
+static void modbus_rtu_set_reg(modbus_data_t *mbd, struct modbus_rtu *recv,
+                               void (*set_callback)(uint16_t reg, uint16_t val));
+
 static uint16_t modbus_crc(unsigned char* data, int32_t len)
 {
     uint16_t crc = 0xFFFF;
@@ -89,7 +95,7 @@ static modbus_status_t modbus_rtu_validate(uint32_t port, uint8_t *data)
     if (rtu.slave_id != rtu_id[port])
         return MODBUS_SLAVE_ID_ERROR;
 
-    if (rtu.func_code != mb_set.func_code)
+    if ((rtu.func_code != mb_set.func_code[0]) && (rtu.func_code != mb_set.func_code[1]))
         return MODBUS_FUNC_CODE_ERROR;
 
     if ((rtu.reg_addr < mb_set.reg_addr_start) || (rtu.reg_addr >= (mb_set.reg_addr_start + mb_set.reg_num_max)))
@@ -175,7 +181,8 @@ static uint32_t modbus_rtu_write(modbus_data_t *mbd, struct modbus_rtu *recv)
     return len;
 }
 
-uint32_t modbus_rtu_response(modbus_data_t *mbd)
+uint32_t modbus_rtu_response(modbus_data_t *mbd,
+                             void (*set_callback)(uint16_t reg, uint16_t val))
 {
     uint32_t len;
     struct modbus_rtu recv;
@@ -197,7 +204,16 @@ uint32_t modbus_rtu_response(modbus_data_t *mbd)
     }
     else
     {
-        len = modbus_rtu_write(mbd, &recv);
+        if (recv.func_code == mb_set.func_code[0])
+        {
+            len = modbus_rtu_write(mbd, &recv);
+        }
+        else
+        {
+            len = MODBUS_ADU_LEN;
+            memcpy(mbd->tx, mbd->rx, len);
+            modbus_rtu_set_reg(mbd, &recv, set_callback);
+        }
     }
 
     return len;
@@ -216,7 +232,7 @@ static modbus_status_t modbus_tcp_validate(uint8_t *data)
     if (tcp.unit_id != mb_set.slave_id)
         return MODBUS_SLAVE_ID_ERROR;
 
-    if (tcp.func_code != mb_set.func_code)
+    if ((tcp.func_code != mb_set.func_code[0]) && (tcp.func_code != mb_set.func_code[1]))
         return MODBUS_FUNC_CODE_ERROR;
 
     if ((tcp.reg_addr < mb_set.reg_addr_start) || (tcp.reg_addr >= (mb_set.reg_addr_start + mb_set.reg_num_max)))
@@ -282,7 +298,8 @@ static uint32_t modbus_tcp_write(modbus_data_t *mbd, struct modbus_tcp *recv)
     return len;
 }
 
-uint32_t modbus_tcp_response(modbus_data_t *mbd)
+uint32_t modbus_tcp_response(modbus_data_t *mbd,
+                             void (*set_callback)(uint16_t reg, uint16_t val))
 {
     uint32_t len;
     struct modbus_tcp recv;
@@ -306,7 +323,16 @@ uint32_t modbus_tcp_response(modbus_data_t *mbd)
     }
     else
     {
-        len = modbus_tcp_write(mbd, &recv);
+        if (recv.func_code == mb_set.func_code[0])
+        {
+            len = modbus_tcp_write(mbd, &recv);
+        }
+        else
+        {
+            len = MODBUS_TCP_MBAP_HEADER + MODBUS_ADU_WITHOUT_CRC_SIZE;
+            memcpy(mbd->tx, mbd->rx, len);
+            modbus_tcp_set_reg(mbd, &recv, set_callback);
+        }
     }
 
     return len;
@@ -494,4 +520,18 @@ uint32_t modbus_rtu_master_output(uint8_t id, uint16_t s_addr, uint16_t val, mod
 
     len = 8;
     return len;
+}
+
+static void modbus_tcp_set_reg(modbus_data_t *mbd, struct modbus_tcp *recv,
+                               void (*set_callback)(uint16_t reg, uint16_t val))
+{
+    mbd->data[recv->reg_addr] = recv->reg_val;
+    set_callback(recv->reg_addr, recv->reg_val);
+}
+
+static void modbus_rtu_set_reg(modbus_data_t *mbd, struct modbus_rtu *recv,
+                               void (*set_callback)(uint16_t reg, uint16_t val))
+{
+    mbd->data[recv->reg_addr] = recv->reg_val;
+    set_callback(recv->reg_addr, recv->reg_val);
 }

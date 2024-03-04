@@ -143,7 +143,7 @@ void BOARD_InitPins(void) {
 
   /* GPIO configuration of BUT_INPUT on GPIO_AD_B0_00 (pin M14) */
   gpio_pin_config_t BUT_INPUT_config = {
-      .direction = kGPIO_DigitalInput,
+      .direction = kGPIO_DigitalOutput,
       .outputLogic = 0U,
       .interruptMode = kGPIO_NoIntmode
   };

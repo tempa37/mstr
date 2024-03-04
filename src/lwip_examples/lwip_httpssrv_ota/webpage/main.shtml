@@ -87,6 +87,29 @@
         </tr>
     </table>
 
+    <br>
+
+    <form name="submit" action="output.cgi" method="post">
+        <table style="width: 100%">
+            <tr>
+                <th colspan="3" class="tbl">Управление выходом</th>
+            </tr>
+            <tr>
+                <td class="tbl" width="50%"><span style="font-weight:bold">Состояние</span></td>
+                <td colspan="2" align="center"><span id="out">Включен</span></td>
+            </tr>
+            <tr>
+                <td class="tbl"><span style="font-weight:bold">Действие</span></td>
+                <td align="center">
+                    <input type="submit" name="on" value="Вкл" onclick="output_click(event)"></input>
+                </td>
+                <td align="center">
+                    <input type="submit" name="off" value="Выкл" onclick="output_click(event)"></input>
+                </td>
+            </tr>
+        </table>
+    </form>
+
     <script type="text/javascript">
         function pad(n, width, z) {
             z = z || '0';
@@ -111,11 +134,12 @@
             return out;
         }
 
-        var rs = ["Нет", "Есть"];
+        var rs = ["Выкл", "Вкл"];
         var colr = ["red", "#666"];
         var pwr = ["АКБ", "Входная сеть"];
         var chg = ["Разряд", "Заряд", "Заряжено", "Нет АКБ", "Ошибка"];
         var color = ["#666", "#666", "#666", "red", "red"];
+        var gpass = "";
 
         function window_onload() {
             var status = {
@@ -124,9 +148,9 @@
 
             Object.keys(status).forEach(function(id) {
                 var doc = document.getElementById(id);
-                if (id == "uptime")
+                if (id == "uptime") {
                     doc.textContent = s2p(status[id]);
-                else if (id == "chlev") {
+                } else if (id == "chlev") {
                     doc.textContent = status[id] + ' \x25';
                     if (status["chg"] == 3 || status["chg"] == 4)
                         doc.textContent = "-";
@@ -146,19 +170,31 @@
                         doc.textContent = status[id] + ' А';
                         doc.style.color = "#666";
                     }
-                } else if (id == "rs1" || id == "rs2") {
+                } else if (id == "rs1" || id == "rs2" || id == "out") {
                     doc.textContent = rs[status[id]];
                     doc.style.color = colr[status[id]];
-                } else if (id == "pwr")
+                } else if (id == "pwr") {
                     doc.textContent = pwr[status[id]];
-                else if (id == "chg") {
+                } else if (id == "chg") {
                     doc.textContent = chg[status[id]];
                     doc.style.color = color[status[id]];
-                } else if (id == "load_err")
+                } else if (id == "load_err") {
                     return;
-                else
+                } else if (id == "pass") {
+                    gpass = status[id];
+                    return;
+                } else {
                     doc.textContent = status[id];
+                }
             })
+        }
+
+        function output_click(e) {
+            var password = prompt('Введите пароль:', '');
+            if (password != gpass) {
+                e.preventDefault();
+                alert('Введен неверный пароль!');
+            }
         }
     </script>
 </body>

@@ -89,7 +89,7 @@ typedef struct charger_struct {
 extern charger_struct_t charger;
 
 void charger_routine(void);
-double charger_calc_voltage(double val, charger_calibr_t cal);
-double charger_calc_current(double val, charger_calibr_t cal);
+double charger_calc_voltage(uint16_t val, charger_calibr_t cal);
+double charger_calc_current(int16_t val, charger_calibr_t cal);
 
 #endif /* _CHARGER_H_ */

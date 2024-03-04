@@ -142,7 +142,7 @@ void charger_routine(void)
     WriterUnlock(charger_lock);
 }
 
-double charger_calc_voltage(double val, charger_calibr_t cal)
+double charger_calc_voltage(uint16_t val, charger_calibr_t cal)
 {
     double k, b;
     double result;
@@ -156,7 +156,7 @@ double charger_calc_voltage(double val, charger_calibr_t cal)
         return 0;
 
     if (cal.ina.volt_x[1] - cal.ina.volt_x[0] == 0)
-        return val;
+        return (double)val;
 
     k = (double)(cal.ina.volt_y[1] - cal.ina.volt_y[0]) /
         (double)(cal.ina.volt_x[1] - cal.ina.volt_x[0]);
@@ -165,16 +165,17 @@ double charger_calc_voltage(double val, charger_calibr_t cal)
                  (double)(cal.ina.volt_x[0] * cal.ina.volt_y[1])) /
         (double)(cal.ina.volt_x[1] - cal.ina.volt_x[0]);
 
-    result = val * k + b;
-    if (result < 1.0)
-        result = val;
+    result = (double)val * k + b;
+    if (result < 10.0)
+        result = 0;
 
     return result;
 }
 
-double charger_calc_current(double val, charger_calibr_t cal)
+double charger_calc_current(int16_t val, charger_calibr_t cal)
 {
     double k, b;
+    double result;
     charger_struct_t chg_tmp;
 
     ReaderLock(charger_lock);
@@ -185,10 +186,7 @@ double charger_calc_current(double val, charger_calibr_t cal)
         return 0;
 
     if ((int16_t)cal.ina.curr_x[1] - (int16_t)cal.ina.curr_x[0] == 0)
-        return val;
-
-    if ((val > -10.0) && (val < 10.0))
-        return val;
+        return (double)val;
 
     k = (double)((int16_t)cal.ina.curr_y[1] - (int16_t)cal.ina.curr_y[0]) /
         (double)((int16_t)cal.ina.curr_x[1] - (int16_t)cal.ina.curr_x[0]);
@@ -197,5 +195,9 @@ double charger_calc_current(double val, charger_calibr_t cal)
                  (double)((int16_t)cal.ina.curr_x[0] * (int16_t)cal.ina.curr_y[1])) /
         (double)((int16_t)cal.ina.curr_x[1] - (int16_t)cal.ina.curr_x[0]);
 
-    return (val * k + b);
+    result = (double)val * k + b;
+    if (result < 10.0)
+        result = 0;
+
+    return result;
 }

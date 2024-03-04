@@ -90,6 +90,7 @@ static int cgi_switch_settings(HTTPSRV_CGI_REQ_STRUCT *param);
 static int cgi_calibr_out(HTTPSRV_CGI_REQ_STRUCT *param);
 static int cgi_calibr_bat(HTTPSRV_CGI_REQ_STRUCT *param);
 static int cgi_calibr_json(HTTPSRV_CGI_REQ_STRUCT *param);
+static int cgi_output(HTTPSRV_CGI_REQ_STRUCT *param);
 
 static int ssi_ota_status(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_disabled_input(HTTPSRV_SSI_PARAM_STRUCT *param);
@@ -149,6 +150,7 @@ const HTTPSRV_CGI_LINK_STRUCT cgi_lnk_tbl[] = {
     {"calibrout", cgi_calibr_out},
     {"calibrbat", cgi_calibr_bat},
     {"jcalibr", cgi_calibr_json},
+    {"output", cgi_output},
     {0, 0} // DO NOT REMOVE - last item - end of table
 };
 
@@ -236,6 +238,8 @@ static int ssi_main_status(HTTPSRV_SSI_PARAM_STRUCT *param)
     char buf[512];
     charger_struct_t chg_temp;
     bool rs[2];
+    bool out;
+    char pass[] = "pass";
 
     uint64_t uptime = global_tick_counter / 1000;
 
@@ -245,6 +249,7 @@ static int ssi_main_status(HTTPSRV_SSI_PARAM_STRUCT *param)
 
     rs[0] = (GPIO_PinRead(GPIO2, 30U) == 0) ? true : false;
     rs[1] = (GPIO_PinRead(GPIO1, 15U) == 0) ? true : false;
+    out = (GPIO_PinRead(GPIO1, 0U) == 0) ? true : false;
 
     memset(buf, 0, sizeof(buf));
     sprintf(buf, "\"name\":\"%s\",\"ip\":\"%s\",\"mask\":\"%s\","
@@ -252,16 +257,16 @@ static int ssi_main_status(HTTPSRV_SSI_PARAM_STRUCT *param)
             "\"hw\":\"%s\",\"sn\":\"%s\",\"uptime\":%llu,"
             "\"chlev\":%u,\"volt\":%.1f,\"curr\":%.1f,"
             "\"rs1\":%u,\"rs2\":%u,"
-            "\"pwr\":%u,\"chg\":%u,\"load_err\":%u",
+            "\"pwr\":%u,\"chg\":%u,\"load_err\":%u,\"out\":%u,\"pass\":\"%s\"",
             DEVICE_NAME, settings.network.ip_addr,
             settings.network.ip_mask, settings.network.ip_gtw,
             settings.network.mac, SOFTWARE_VER,
             settings.info.hw_ver, settings.info.sn,
             uptime, chg_temp.info.level,
             (charger_calc_voltage(chg_temp.data.ina.voltage, chg_temp.data.cal) / 1000.0),
-            (charger_calc_current(chg_temp.data.ina.current, chg_temp.data.cal) / 1000.0),
+            (charger_calc_current((int16_t)chg_temp.data.ina.current, chg_temp.data.cal) / 1000.0),
             rs[0], rs[1], chg_temp.info.source,
-            chg_temp.info.mode, ((chg_temp.data.error & 0x02) >> 1));
+            chg_temp.info.mode, ((chg_temp.data.error & 0x02) >> 1), out, pass);
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
@@ -412,7 +417,7 @@ static int ssi_calibr_ina260(HTTPSRV_SSI_PARAM_STRUCT *param)
             (uint16_t)(chg_temp.data.ina.voltage),
             (uint16_t)(charger_calc_voltage(chg_temp.data.ina.voltage, chg_temp.data.cal)),
             (int16_t)(chg_temp.data.ina.current),
-            (int16_t)(charger_calc_current(chg_temp.data.ina.current, chg_temp.data.cal)),
+            (int16_t)(charger_calc_current((int16_t)chg_temp.data.ina.current, chg_temp.data.cal)),
             chg_temp.data.cal.ina.volt_x[0], chg_temp.data.cal.ina.volt_y[0],
             chg_temp.data.cal.ina.volt_x[1], chg_temp.data.cal.ina.volt_y[1],
             (int16_t)chg_temp.data.cal.ina.curr_x[0],
@@ -1644,7 +1649,7 @@ static int cgi_calibr_json(HTTPSRV_CGI_REQ_STRUCT *param)
                 (uint16_t)(chg_temp.data.ina.voltage),
                 (uint16_t)(charger_calc_voltage(chg_temp.data.ina.voltage, chg_temp.data.cal)),
                 (int16_t)(chg_temp.data.ina.current),
-                (int16_t)(charger_calc_current(chg_temp.data.ina.current, chg_temp.data.cal)),
+                (int16_t)(charger_calc_current((int16_t)chg_temp.data.ina.current, chg_temp.data.cal)),
                 (int16_t)chg_temp.data.bq_curr_raw,
                 (int16_t)chg_temp.data.bq.current);
 
@@ -1652,6 +1657,54 @@ static int cgi_calibr_json(HTTPSRV_CGI_REQ_STRUCT *param)
         response.data           = buffer;
         response.data_length    = strlen(response.data);
         response.content_length = response.data_length;
+        HTTPSRV_cgi_write(&response);
+    }
+
+    return (response.content_length);
+}
+
+/* Common Gateway Interface callback for Output management. */
+static int cgi_output(HTTPSRV_CGI_REQ_STRUCT *param)
+{
+    HTTPSRV_CGI_RES_STRUCT response = {0};
+    response.ses_handle             = param->ses_handle;
+    response.status_code            = HTTPSRV_CODE_OK;
+
+    if (param->request_method == HTTPSRV_REQ_POST)
+    {
+        uint32_t length = 0;
+        uint32_t read;
+        char buffer[CGI_DATA_LENGTH_MAX] = {0};
+
+        length = param->content_length;
+        read = HTTPSRV_cgi_read(param->ses_handle, buffer, (length > sizeof(buffer)) ? sizeof(buffer) : length);
+
+        if (read > 0)
+        {
+            if (strncmp(buffer, "on", 2) == 0)
+            {
+                GPIO_PinWrite(GPIO1, 0U, 0);
+            }
+            else if (strncmp(buffer, "off", 3) == 0)
+            {
+                GPIO_PinWrite(GPIO1, 0U, 1);
+            }
+        }
+
+        /* Write the response using chunked transmission coding. */
+        response.content_type = HTTPSRV_CONTENT_TYPE_HTML;
+        /* Set content length to -1 to indicate unknown content length. */
+        response.content_length = -1;
+        response.data           = "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0 Transitional//EN\">";
+        response.data_length    = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data        = "<html><head><title>Success</title>";
+        response.data_length = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data        = "<meta http-equiv=\"refresh\" content=\"0; url=main.shtml\"></head><body></body></html>";
+        response.data_length = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data_length = 0;
         HTTPSRV_cgi_write(&response);
     }
 
