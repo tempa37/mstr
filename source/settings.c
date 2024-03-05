@@ -288,6 +288,8 @@ static void settings_set_default(settings_t *settings, network_t *net)
         settings->rtl[idx].duplex = 1;
         settings->rtl[idx].speed = 100;
     }
+
+    settings->out.enable = 1;
 }
 
 static void settings_identity_default(identity_t *identity)

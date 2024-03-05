@@ -1,0 +1,44 @@
+<!DOCTYPE HTML SYSTEM>
+<html>
+
+<head>
+    <title>ПУЛЬСАР</title>
+    <meta content="text/html; charset=utf-8" http-equiv=Content-Type>
+    <link rel="stylesheet" type="text/css" href="httpsrv.css">
+</head>
+
+<body onload="window_onload()">
+    <h2>Настройки выхода</h2>
+    <form name="submit" action="output.cgi" method="post">
+        <table style="width: 100%">
+            <tr>
+                <th colspan="2" class="tbl">Настройки выхода</th>
+            </tr>
+            <tr>
+                <td class="tbl" width="50%"><span style="font-weight:bold">Включен</span></td>
+                <td align="center">
+                    <input type="checkbox" id="enable" name="enable" value="1"><input type="hidden" name="enable" value="0">
+                </td>
+            </tr>
+        </table>
+        <br></br>
+        <input value="Сбросить" type="reset"></input>
+        <input value="Применить" type="submit"></input>
+    </form>
+
+    <script type="text/javascript">
+        var bool = [false, true];
+
+        function window_onload() {
+            var output = {
+                <%output_settings%>
+            };
+
+            Object.keys(output).forEach(function(id) {
+                var doc = document.getElementById(id);
+                doc.checked = bool[output[id]];
+            })
+        }
+    </script>
+</body>
+</html>

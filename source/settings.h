@@ -16,7 +16,7 @@
 
 #define DEVICE_NAME         "PULSAR"
 #define HARDWARE_VER        "3.0"
-#define SOFTWARE_VER        "3.6"
+#define SOFTWARE_VER        "3.7"
 
 #define DEFAULT_IP_ADDR     "192.168.60.1"
 #define DEFAULT_NETMASK     "255.255.255.0"
@@ -63,12 +63,17 @@ typedef struct gateway_struct {
     uint16_t id;
 } gateway_t;//size = 8 bytes
 
+typedef struct output_struct {
+    uint32_t enable;
+} output_t;
+
 typedef struct settings_struct {
     info_t info;
     network_t network;
     serial_t serial[2];
     gateway_t gateway[2];
     rtl_set_t rtl[3];
+    output_t out;
 } settings_t;
 
 typedef struct identity_struct {

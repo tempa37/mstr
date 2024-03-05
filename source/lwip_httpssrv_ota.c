@@ -102,6 +102,7 @@ static int ssi_bq76930_status(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_serial_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_switch_status(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_calibr_ina260(HTTPSRV_SSI_PARAM_STRUCT *param);
+static int ssi_output_settings(HTTPSRV_SSI_PARAM_STRUCT *param);
 
 static bool cgi_get_varval(char *src, char *var_name, char *dst, uint32_t length);
 static void cgi_urldecode(char *url);
@@ -165,6 +166,7 @@ const HTTPSRV_SSI_LINK_STRUCT ssi_lnk_tbl[] = {
     {"serial_settings", ssi_serial_settings},
     {"switch_status", ssi_switch_status},
     {"calibr_ina260", ssi_calibr_ina260},
+    {"output_settings", ssi_output_settings},
     {0, 0} // DO NOT REMOVE - last item - end of table
 };
 
@@ -293,13 +295,12 @@ static int ssi_rs485_settings(HTTPSRV_SSI_PARAM_STRUCT *param)
     char buf[256];
 
     memset(buf, 0, sizeof(buf));
-    sprintf(buf, "\"bitrate_\":[%u,%u],\"databits_\":[%u,%u],"
-            "\"stopbits_\":[%u,%u],\"parity_\":[\"%s\",\"%s\"]",
-            settings.serial[RS1].baudrate, settings.serial[RS2].baudrate,
-            settings.serial[RS1].databits, settings.serial[RS2].databits,
-            settings.serial[RS1].stopbits, settings.serial[RS2].stopbits,
-            parity_array[settings.serial[RS1].parity],
-            parity_array[settings.serial[RS2].parity]);
+    sprintf(buf, "\"bitrate\":%u,\"databits\":%u,"
+            "\"stopbits\":%u,\"parity\":\"%s\"",
+            settings.serial[RS1].baudrate,
+            settings.serial[RS1].databits,
+            settings.serial[RS1].stopbits,
+            parity_array[settings.serial[RS1].parity]);
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
@@ -312,14 +313,13 @@ static int ssi_gateway_settings(HTTPSRV_SSI_PARAM_STRUCT *param)
     char buf[256];
 
     memset(buf, 0, sizeof(buf));
-    sprintf(buf, "\"mode_\":[\"%s\",\"%s\"],\"port_\":[%u,%u],"
-            "\"time_\":[%u,%u],\"resp_\":[%u,%u],\"id_\":[%u,%u]",
+    sprintf(buf, "\"mode\":\"%s\",\"port\":%u,"
+            "\"time\":%u,\"resp\":%u,\"id\":%u",
             mode_array[settings.gateway[RS1].mode],
-            mode_array[settings.gateway[RS2].mode],
-            settings.gateway[RS1].port, settings.gateway[RS2].port,
-            settings.gateway[RS1].timeout, settings.gateway[RS2].timeout,
-            settings.gateway[RS1].response, settings.gateway[RS2].response,
-            settings.gateway[RS1].id, settings.gateway[RS2].id);
+            settings.gateway[RS1].port,
+            settings.gateway[RS1].timeout,
+            settings.gateway[RS1].response,
+            settings.gateway[RS1].id);
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
@@ -429,6 +429,18 @@ static int ssi_calibr_ina260(HTTPSRV_SSI_PARAM_STRUCT *param)
             (int16_t)chg_temp.data.cal.bq.curr_y[0],
             (int16_t)chg_temp.data.cal.bq.curr_x[1],
             (int16_t)chg_temp.data.cal.bq.curr_y[1]);
+
+    HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
+    return (0);
+}
+
+/* Server Side Include callback for output page settings. */
+static int ssi_output_settings(HTTPSRV_SSI_PARAM_STRUCT *param)
+{
+    char buf[256];
+
+    memset(buf, 0, sizeof(buf));
+    sprintf(buf, "\"enable\":%u", settings.out.enable);
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
@@ -1044,49 +1056,27 @@ static int cgi_rs485_settings(HTTPSRV_CGI_REQ_STRUCT *param)
 
         if (read > 0)
         {
-            /* first RS-485 port */
+            /* RS-485 port */
             memset(cgi_data, 0, sizeof(cgi_data));
-            cgi_get_varval(buffer, "bitrate_1", cgi_data, sizeof(cgi_data));
+            cgi_get_varval(buffer, "bitrate", cgi_data, sizeof(cgi_data));
             settings.serial[RS1].baudrate = strtoul(cgi_data, NULL, 10);
 
             memset(cgi_data, 0, sizeof(cgi_data));
-            cgi_get_varval(buffer, "databits_1", cgi_data, sizeof(cgi_data));
+            cgi_get_varval(buffer, "databits", cgi_data, sizeof(cgi_data));
             settings.serial[RS1].databits = strtoul(cgi_data, NULL, 10);
 
             memset(cgi_data, 0, sizeof(cgi_data));
-            cgi_get_varval(buffer, "stopbits_1", cgi_data, sizeof(cgi_data));
+            cgi_get_varval(buffer, "stopbits", cgi_data, sizeof(cgi_data));
             settings.serial[RS1].stopbits = strtoul(cgi_data, NULL, 10);
 
             memset(cgi_data, 0, sizeof(cgi_data));
-            cgi_get_varval(buffer, "parity_1", cgi_data, sizeof(cgi_data));
+            cgi_get_varval(buffer, "parity", cgi_data, sizeof(cgi_data));
             if (strncmp(cgi_data, "none", 4) == 0)
                 settings.serial[RS1].parity = PARITY_NONE;
             else if (strncmp(cgi_data, "odd", 3) == 0)
                 settings.serial[RS1].parity = PARITY_ODD;
             else if (strncmp(cgi_data, "even", 4) == 0)
                 settings.serial[RS1].parity = PARITY_EVEN;
-
-            /* second RS-485 port */
-            memset(cgi_data, 0, sizeof(cgi_data));
-            cgi_get_varval(buffer, "bitrate_2", cgi_data, sizeof(cgi_data));
-            settings.serial[RS2].baudrate = strtoul(cgi_data, NULL, 10);
-
-            memset(cgi_data, 0, sizeof(cgi_data));
-            cgi_get_varval(buffer, "databits_2", cgi_data, sizeof(cgi_data));
-            settings.serial[RS2].databits = strtoul(cgi_data, NULL, 10);
-
-            memset(cgi_data, 0, sizeof(cgi_data));
-            cgi_get_varval(buffer, "stopbits_2", cgi_data, sizeof(cgi_data));
-            settings.serial[RS2].stopbits = strtoul(cgi_data, NULL, 10);
-
-            memset(cgi_data, 0, sizeof(cgi_data));
-            cgi_get_varval(buffer, "parity_2", cgi_data, sizeof(cgi_data));
-            if (strncmp(cgi_data, "none", 4) == 0)
-                settings.serial[RS2].parity = PARITY_NONE;
-            else if (strncmp(cgi_data, "odd", 3) == 0)
-                settings.serial[RS2].parity = PARITY_ODD;
-            else if (strncmp(cgi_data, "even", 4) == 0)
-                settings.serial[RS2].parity = PARITY_EVEN;
         }
 
         /* Write the response using chunked transmission coding. */
@@ -1128,9 +1118,9 @@ static int cgi_gateway_settings(HTTPSRV_CGI_REQ_STRUCT *param)
 
         if (read > 0)
         {
-            /* first RS-485 port */
+            /* RS-485 port */
             memset(cgi_data, 0, sizeof(cgi_data));
-            cgi_get_varval(buffer, "mode_1", cgi_data, sizeof(cgi_data));
+            cgi_get_varval(buffer, "mode", cgi_data, sizeof(cgi_data));
             if (strncmp(cgi_data, "tcprtu", 6) == 0)
                 settings.gateway[RS1].mode = MODE_MODBUS_TCP_RTU;
             else if (strncmp(cgi_data, "rtutcp", 6) == 0)
@@ -1141,48 +1131,20 @@ static int cgi_gateway_settings(HTTPSRV_CGI_REQ_STRUCT *param)
                 settings.gateway[RS1].mode = MODE_MODBUS_RTU;
 
             memset(cgi_data, 0, sizeof(cgi_data));
-            cgi_get_varval(buffer, "port_1", cgi_data, sizeof(cgi_data));
+            cgi_get_varval(buffer, "port", cgi_data, sizeof(cgi_data));
             settings.gateway[RS1].port = strtoul(cgi_data, NULL, 10);
 
             memset(cgi_data, 0, sizeof(cgi_data));
-            cgi_get_varval(buffer, "time_1", cgi_data, sizeof(cgi_data));
+            cgi_get_varval(buffer, "time", cgi_data, sizeof(cgi_data));
             settings.gateway[RS1].timeout = strtoul(cgi_data, NULL, 10);
 
             memset(cgi_data, 0, sizeof(cgi_data));
-            cgi_get_varval(buffer, "resp_1", cgi_data, sizeof(cgi_data));
+            cgi_get_varval(buffer, "resp", cgi_data, sizeof(cgi_data));
             settings.gateway[RS1].response = strtoul(cgi_data, NULL, 10);
 
             memset(cgi_data, 0, sizeof(cgi_data));
-            cgi_get_varval(buffer, "id_1", cgi_data, sizeof(cgi_data));
+            cgi_get_varval(buffer, "id", cgi_data, sizeof(cgi_data));
             settings.gateway[RS1].id = strtoul(cgi_data, NULL, 10);
-
-            /* second RS-485 port */
-            memset(cgi_data, 0, sizeof(cgi_data));
-            cgi_get_varval(buffer, "mode_2", cgi_data, sizeof(cgi_data));
-            if (strncmp(cgi_data, "tcprtu", 6) == 0)
-                settings.gateway[RS2].mode = MODE_MODBUS_TCP_RTU;
-            else if (strncmp(cgi_data, "rtutcp", 6) == 0)
-                settings.gateway[RS2].mode = MODE_MODBUS_RTU_TCP;
-            else if (strncmp(cgi_data, "rawtcp", 6) == 0)
-                settings.gateway[RS2].mode = MODE_RAW_TCP;
-            else if (strncmp(cgi_data, "rtu", 3) == 0)
-                settings.gateway[RS2].mode = MODE_MODBUS_RTU;
-
-            memset(cgi_data, 0, sizeof(cgi_data));
-            cgi_get_varval(buffer, "port_2", cgi_data, sizeof(cgi_data));
-            settings.gateway[RS2].port = strtoul(cgi_data, NULL, 10);
-
-            memset(cgi_data, 0, sizeof(cgi_data));
-            cgi_get_varval(buffer, "time_2", cgi_data, sizeof(cgi_data));
-            settings.gateway[RS2].timeout = strtoul(cgi_data, NULL, 10);
-
-            memset(cgi_data, 0, sizeof(cgi_data));
-            cgi_get_varval(buffer, "resp_2", cgi_data, sizeof(cgi_data));
-            settings.gateway[RS2].response = strtoul(cgi_data, NULL, 10);
-
-            memset(cgi_data, 0, sizeof(cgi_data));
-            cgi_get_varval(buffer, "id_2", cgi_data, sizeof(cgi_data));
-            settings.gateway[RS2].id = strtoul(cgi_data, NULL, 10);
         }
 
         /* Write the response using chunked transmission coding. */
@@ -1675,6 +1637,8 @@ static int cgi_output(HTTPSRV_CGI_REQ_STRUCT *param)
         uint32_t length = 0;
         uint32_t read;
         char buffer[CGI_DATA_LENGTH_MAX] = {0};
+        char cgi_data[MIN_BUF_SIZE * 2];
+        bool enable = false;
 
         length = param->content_length;
         read = HTTPSRV_cgi_read(param->ses_handle, buffer, (length > sizeof(buffer)) ? sizeof(buffer) : length);
@@ -1689,6 +1653,13 @@ static int cgi_output(HTTPSRV_CGI_REQ_STRUCT *param)
             {
                 GPIO_PinWrite(GPIO1, 0U, 1);
             }
+            else if (strncmp(buffer, "enable", 6) == 0)
+            {
+                enable = true;
+                memset(cgi_data, 0, sizeof(cgi_data));
+                cgi_get_varval(buffer, "enable", cgi_data, sizeof(cgi_data));
+                settings.out.enable = strtoul(cgi_data, NULL, 10);
+            }
         }
 
         /* Write the response using chunked transmission coding. */
@@ -1701,7 +1672,12 @@ static int cgi_output(HTTPSRV_CGI_REQ_STRUCT *param)
         response.data        = "<html><head><title>Success</title>";
         response.data_length = strlen(response.data);
         HTTPSRV_cgi_write(&response);
-        response.data        = "<meta http-equiv=\"refresh\" content=\"0; url=main.shtml\"></head><body></body></html>";
+
+        if (enable)
+            response.data        = "<meta http-equiv=\"refresh\" content=\"0; url=output.shtml\"></head><body></body></html>";
+        else
+            response.data        = "<meta http-equiv=\"refresh\" content=\"0; url=main.shtml\"></head><body></body></html>";
+
         response.data_length = strlen(response.data);
         HTTPSRV_cgi_write(&response);
         response.data_length = 0;
@@ -2021,6 +1997,9 @@ int main(void)
     }
 
     settings_init(&settings);
+
+    if (!settings.out.enable)
+        GPIO_PinWrite(GPIO1, 0U, 1);
 
     charger_lock = CreateReadWriteLockPreferWriter();
 
