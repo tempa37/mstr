@@ -388,12 +388,12 @@ static int ssi_switch_status(HTTPSRV_SSI_PARAM_STRUCT *param)
     sprintf(buf, "\"en_\":[%u,%u,%u,%u,%u],\"lnk_\":[%u,%u,%u,%u,%u],"
             "\"an_\":[%u,%u,%u,%u,%u],\"pause_\":[%u,%u,%u,%u,%u],"
             "\"dpx_\":[%u,%u,%u,%u,%u],\"spd_\":[%u,%u,%u,%u,%u]",
-            rtl[2].en, rtl[1].en, rtl[3].en, rtl[0].en, rtl[4].en,
-            rtl[2].link, rtl[1].link, rtl[3].link, rtl[0].link, rtl[4].link,
-            rtl[2].an, rtl[1].an, rtl[3].an, rtl[0].an, rtl[4].an,
-            rtl[2].pause, rtl[1].pause, rtl[3].pause, rtl[0].pause, rtl[4].pause,
-            rtl[2].duplex, rtl[1].duplex, rtl[3].duplex, rtl[0].duplex, rtl[4].duplex,
-            rtl[2].speed, rtl[1].speed, rtl[3].speed, rtl[0].speed, rtl[4].speed);
+            rtl[1].en, rtl[2].en, rtl[3].en, rtl[0].en, rtl[4].en,
+            rtl[1].link, rtl[2].link, rtl[3].link, rtl[0].link, rtl[4].link,
+            rtl[1].an, rtl[2].an, rtl[3].an, rtl[0].an, rtl[4].an,
+            rtl[1].pause, rtl[2].pause, rtl[3].pause, rtl[0].pause, rtl[4].pause,
+            rtl[1].duplex, rtl[2].duplex, rtl[3].duplex, rtl[0].duplex, rtl[4].duplex,
+            rtl[1].speed, rtl[2].speed, rtl[3].speed, rtl[0].speed, rtl[4].speed);
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
@@ -1386,7 +1386,7 @@ static int cgi_switch_settings(HTTPSRV_CGI_REQ_STRUCT *param)
         char *pause[3] = {"pause_1", "pause_2", "pause_3"};
         char *dpx[3] = {"dpxc_1", "dpxc_2", "dpxc_3"};
         char *spd[3] = {"spdc_1", "spdc_2", "spdc_3"};
-        uint32_t port_order[3] = {2, 1, 3};
+        uint32_t port_order[3] = {1, 2, 3};
 
         length = param->content_length;
         read = HTTPSRV_cgi_read(param->ses_handle, buffer, (length > sizeof(buffer)) ? sizeof(buffer) : length);

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding= "UTF-8" ?>
-<configuration name="MIMXRT1062xxxxA" xsi:schemaLocation="http://mcuxpresso.nxp.com/XSD/mex_configuration_15 http://mcuxpresso.nxp.com/XSD/mex_configuration_15.xsd" uuid="8a860754-ad5b-4a68-ac9a-977622312959" version="15" xmlns="http://mcuxpresso.nxp.com/XSD/mex_configuration_15" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<configuration name="MIMXRT1062xxxxA" xsi:schemaLocation="http://mcuxpresso.nxp.com/XSD/mex_configuration_16 http://mcuxpresso.nxp.com/XSD/mex_configuration_16.xsd" uuid="8a860754-ad5b-4a68-ac9a-977622312959" version="16" xmlns="http://mcuxpresso.nxp.com/XSD/mex_configuration_16" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
    <common>
       <processor>MIMXRT1062xxxxA</processor>
       <package>MIMXRT1062DVL6A</package>
@@ -18,13 +18,13 @@
       <generate_registers_defines>false</generate_registers_defines>
    </preferences>
    <tools>
-      <pins name="Pins" version="15.0" enabled="true" update_project_code="true">
+      <pins name="Pins" version="16.0" enabled="true" update_project_code="true">
          <generated_project_files>
             <file path="board/pin_mux.c" update_enabled="true"/>
             <file path="board/pin_mux.h" update_enabled="true"/>
          </generated_project_files>
          <pins_profile>
-            <processor_version>15.0.1</processor_version>
+            <processor_version>16.1.0</processor_version>
             <pin_labels>
                <pin_label pin_num="A7" pin_signal="GPIO_EMC_40" label="ENET_MDC" identifier="ENET_MDC;HILINK_RST;HLK_RST"/>
                <pin_label pin_num="E8" pin_signal="GPIO_B0_02" label="LCDIF_HSYNC" identifier="LCDIF_HSYNC;SOFT_RESET"/>
@@ -496,13 +496,13 @@
             </function>
          </functions_list>
       </pins>
-      <clocks name="Clocks" version="13.0" enabled="true" update_project_code="true">
+      <clocks name="Clocks" version="14.0" enabled="true" update_project_code="true">
          <generated_project_files>
             <file path="board/clock_config.c" update_enabled="true"/>
             <file path="board/clock_config.h" update_enabled="true"/>
          </generated_project_files>
          <clocks_profile>
-            <processor_version>15.0.1</processor_version>
+            <processor_version>16.1.0</processor_version>
          </clocks_profile>
          <clock_configurations>
             <clock_configuration name="BOARD_BootClockRUN" id_prefix="" prefix_user_defined="false">
@@ -657,7 +657,7 @@
             <file path="board/dcd.h" update_enabled="true"/>
          </generated_project_files>
          <dcdx_profile>
-            <processor_version>15.0.1</processor_version>
+            <processor_version>16.1.0</processor_version>
             <output_format>c_array</output_format>
          </dcdx_profile>
          <dcdx_configurations>
@@ -798,7 +798,7 @@
             </dcdx_configuration>
          </dcdx_configurations>
       </dcdx>
-      <periphs name="Peripherals" version="14.0" enabled="true" update_project_code="true">
+      <periphs name="Peripherals" version="15.0" enabled="true" update_project_code="true">
          <dependencies>
             <dependency resourceType="SWComponent" resourceId="platform.drivers.lpspi" description="LPSPI Driver is not found in the toolchain/IDE project. The project will not compile!" problem_level="2" source="Peripherals">
                <feature name="enabled" evaluation="equal">
@@ -841,7 +841,7 @@
             <file path="board/peripherals.h" update_enabled="true"/>
          </generated_project_files>
          <peripherals_profile>
-            <processor_version>15.0.1</processor_version>
+            <processor_version>16.1.0</processor_version>
          </peripherals_profile>
          <functional_groups>
             <functional_group name="BOARD_InitPeripherals" uuid="7cde3dd6-20cd-4102-b1e1-714d2a70ae8c" called_from_default_init="true" id_prefix="" core="core0">
@@ -940,13 +940,13 @@
                   </dependency>
                </dependencies>
                <instances>
-                  <instance name="NVIC" uuid="0ee4e7a7-1296-46bf-83e2-5fdad1aedf31" type="nvic" type_id="nvic_57b5eef3774cc60acaede6f5b8bddc67" mode="general" peripheral="NVIC" enabled="true" comment="" custom_name_enabled="false" editing_lock="false">
+                  <instance name="NVIC" uuid="0ee4e7a7-1296-46bf-83e2-5fdad1aedf31" type="nvic" type_id="nvic" mode="general" peripheral="NVIC" enabled="true" comment="" custom_name_enabled="false" editing_lock="false">
                      <config_set name="nvic">
                         <array name="interrupt_table"/>
                         <array name="interrupts"/>
                      </config_set>
                   </instance>
-                  <instance name="LPSPI1" uuid="36b30034-36ed-4767-b9a2-4c2e6fdcb5de" type="lpspi" type_id="lpspi_6e21a1e0a09f0a012d683c4f91752db8" mode="edma" peripheral="LPSPI1" enabled="true" comment="" custom_name_enabled="false" editing_lock="false">
+                  <instance name="LPSPI1" uuid="36b30034-36ed-4767-b9a2-4c2e6fdcb5de" type="lpspi" type_id="lpspi_2.0.3" mode="edma" peripheral="LPSPI1" enabled="true" comment="" custom_name_enabled="false" editing_lock="false">
                      <config_set name="main">
                         <setting name="mode" value="kLPSPI_Master"/>
                         <setting name="clockSource" value="LpspiClock"/>
@@ -1012,7 +1012,7 @@
                         </struct>
                      </config_set>
                   </instance>
-                  <instance name="DMA0" uuid="010009a0-1396-461e-aa99-1c7896c60563" type="edma" type_id="edma_46976c94302ab714c0d335f519487c8a" mode="basic" peripheral="DMA0" enabled="true" comment="" custom_name_enabled="false" editing_lock="false">
+                  <instance name="DMA0" uuid="010009a0-1396-461e-aa99-1c7896c60563" type="edma" type_id="edma_2.4.0" mode="basic" peripheral="DMA0" enabled="true" comment="" custom_name_enabled="false" editing_lock="false">
                      <config_set name="fsl_edma">
                         <struct name="common_settings">
                            <setting name="enableMinorLoopMapping" value="false"/>
@@ -1042,7 +1042,7 @@
                         </struct>
                      </config_set>
                   </instance>
-                  <instance name="LPUART2" uuid="028ea9a0-a01e-4c72-99bd-22581ba9a2a3" type="lpuart" type_id="lpuart_bf01db7d964092f3cf860852cba17f7e" mode="edma" peripheral="LPUART2" enabled="true" comment="" custom_name_enabled="false" editing_lock="false">
+                  <instance name="LPUART2" uuid="028ea9a0-a01e-4c72-99bd-22581ba9a2a3" type="lpuart" type_id="lpuart_2.5.1" mode="edma" peripheral="LPUART2" enabled="true" comment="" custom_name_enabled="false" editing_lock="false">
                      <config_set name="lpuartConfig_t">
                         <struct name="lpuartConfig">
                            <setting name="clockSource" value="LpuartClock"/>
@@ -1107,7 +1107,7 @@
                         </struct>
                      </config_set>
                   </instance>
-                  <instance name="LPUART1" uuid="a15bf859-6b3c-4433-ad06-ba80d141d9da" type="lpuart" type_id="lpuart_bf01db7d964092f3cf860852cba17f7e" mode="edma" peripheral="LPUART1" enabled="true" comment="" custom_name_enabled="false" editing_lock="false">
+                  <instance name="LPUART1" uuid="a15bf859-6b3c-4433-ad06-ba80d141d9da" type="lpuart" type_id="lpuart_2.5.1" mode="edma" peripheral="LPUART1" enabled="true" comment="" custom_name_enabled="false" editing_lock="false">
                      <config_set name="lpuartConfig_t">
                         <struct name="lpuartConfig">
                            <setting name="clockSource" value="LpuartClock"/>
@@ -1172,7 +1172,7 @@
                         </struct>
                      </config_set>
                   </instance>
-                  <instance name="LPI2C1" uuid="52d3274b-7956-4273-8ffe-8d40d462d19a" type="lpi2c" type_id="lpi2c_6b71962515c3208facfccd030afebc98" mode="master" peripheral="LPI2C1" enabled="false" comment="" custom_name_enabled="false" editing_lock="false">
+                  <instance name="LPI2C1" uuid="52d3274b-7956-4273-8ffe-8d40d462d19a" type="lpi2c" type_id="lpi2c_2.2.0" mode="master" peripheral="LPI2C1" enabled="false" comment="" custom_name_enabled="false" editing_lock="false">
                      <config_set name="main">
                         <setting name="clockSource" value="Lpi2cClock"/>
                         <setting name="clockSourceFreq" value="BOARD_BootClockRUN"/>
@@ -1224,7 +1224,7 @@
                         </struct>
                      </config_set>
                   </instance>
-                  <instance name="ADC2" uuid="0b4b50de-8fc3-453a-96e0-03d0b823a472" type="adc_12b1msps_sar" type_id="adc_12b1msps_sar_6a490e886349a7b2b07bed10ce7b299b" mode="ADC_GENERAL" peripheral="ADC2" enabled="false" comment="" custom_name_enabled="false" editing_lock="false">
+                  <instance name="ADC2" uuid="0b4b50de-8fc3-453a-96e0-03d0b823a472" type="adc_12b1msps_sar" type_id="adc_12b1msps_sar_2.0.0" mode="ADC_GENERAL" peripheral="ADC2" enabled="false" comment="" custom_name_enabled="false" editing_lock="false">
                      <config_set name="fsl_adc">
                         <struct name="clockConfig">
                            <setting name="clockSource" value="kADC_ClockSourceAD"/>

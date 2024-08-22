@@ -473,7 +473,7 @@ status_t PHY_RTL8306_InitSwitch(mdio_handle_t *handle, rtl_set_t *rtl)
 {
     status_t result;
     rtl_set_t rtl_temp;
-    uint32_t port_order[3] = {2, 1, 3};
+    uint32_t port_order[3] = {1, 2, 3};
 
     for (uint32_t i = 0; i < 3; i++)
         result = PHY_RTL8306_SetPortStatus(handle, port_order[i], &rtl[i]);
