@@ -16,7 +16,7 @@
 
 #define RS485(port,val)         ((port == RS1) ? GPIO_WritePinOutput(GPIO1, 3U, val) : GPIO_WritePinOutput(GPIO1, 14U, val))
 
-#define LPUART_TRANSFER_SIZE    256
+#define LPUART_TRANSFER_SIZE    320
 
 typedef struct edma_buff_struct {
     uint8_t rx[LPUART_TRANSFER_SIZE];
@@ -30,5 +30,7 @@ typedef struct xfer_struct {
 
 void serial_routine(uint32_t port);
 void serial_init(uint32_t port);
+void serial_stm32_write(const uint8_t *pData, size_t Size);
+void serial_stm32_read(uint8_t *pData, size_t Size);
 
 #endif /* _SERIAL_H_ */

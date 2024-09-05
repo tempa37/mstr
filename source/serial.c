@@ -17,6 +17,7 @@
 #include "read_write_lock.h"
 #include "charger.h"
 #include "fsl_gpio.h"
+#include "oled_display.h"
 
 #define SERIAL_REG_NUM      37
 
@@ -249,6 +250,8 @@ static void serial_mode_master_routine(uint32_t port)
     uint16_t calibr_addr[12] = {25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36};
     int bq_idx = 0;
     int ina_idx = 4;
+    bool ship_mode = false;
+    bool upd_enable = false;
 
     mb_data.rx = edma_buff[port].rx;
     mb_data.tx = edma_buff[port].tx;
@@ -273,6 +276,7 @@ static void serial_mode_master_routine(uint32_t port)
         bq_enable = charger.bq_calibr_active;
         ina_enable = charger.ina_calibr_active;
         memcpy(calibr_val, charger.calibr_val, 12 * sizeof(uint16_t));
+        upd_enable = charger.update_active;
         ReaderUnlock(charger_lock);
 
         if (bq_enable)
@@ -281,6 +285,8 @@ static void serial_mode_master_routine(uint32_t port)
         else if (ina_enable)
             len = modbus_rtu_master_output(0x01, calibr_addr[ina_idx],
                                            calibr_val[ina_idx], &mb_data);
+        else if (upd_enable)
+            len = modbus_rtu_master_output(0x01, 0, 0x1234, &mb_data);
         else
             len = modbus_rtu_master_request(0x01, 0, SERIAL_REG_NUM, &mb_data);
 
@@ -320,9 +326,20 @@ static void serial_mode_master_routine(uint32_t port)
                     continue;
                 }
 
+                if (upd_enable)
+                {
+                    oled_display_update();
+                    vTaskDelete(NULL);
+                }
+
                 WriterLock(charger_lock);
                 memcpy(&charger.data, data, sizeof(uint16_t) * SERIAL_REG_NUM);
                 charger.stat.error = false;
+                if (charger.data.bq.ship_mode && !ship_mode)
+                {
+                    ship_mode = true;
+                    oled_display_shutdown();
+                }
                 WriterUnlock(charger_lock);
             }
             DELAY_MS(500);
@@ -467,5 +484,26 @@ void serial_callback(uint16_t reg, uint16_t val)
         else
             GPIO_PinWrite(GPIO1, 0U, 1);
         break;
+    }
+}
+
+void serial_stm32_write(const uint8_t *pData, size_t Size)
+{
+    LPUART_Type *base = LPUART2;
+    lpuart_edma_handle_t *handle = &LPUART2_LPUART_eDMA_Handle;
+
+    memcpy(edma_buff[RS2].tx, pData, Size);
+
+    xfer[RS2].tx.data = edma_buff[RS2].tx;
+    xfer[RS2].tx.dataSize = Size;
+
+    LPUART_SendEDMA(base, handle, &xfer[RS2].tx);
+}
+
+void serial_stm32_read(uint8_t *pData, size_t Size)
+{
+    if (xSemaphoreTake(lpuart_event[RS2], portMAX_DELAY) == pdTRUE)
+    {
+        memcpy(pData, edma_buff[RS2].rx, Size);
     }
 }

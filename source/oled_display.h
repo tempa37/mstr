@@ -30,5 +30,7 @@ typedef struct oled_write {
 
 void oled_display_routine(void);
 void oled_display_init(void);
+void oled_display_shutdown(void);
+void oled_display_update(void);
 
 #endif /* _OLED_DISPLAY_H_ */

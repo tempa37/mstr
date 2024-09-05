@@ -84,6 +84,7 @@ typedef struct charger_struct {
     bool bq_calibr_active;
     bool ina_calibr_active;
     uint16_t calibr_val[12];
+    bool update_active;
 } charger_struct_t;
 
 extern charger_struct_t charger;

@@ -5,6 +5,7 @@
 #include "fsl_common.h"
 #include "fsl_phyrtl8306.h"
 #include "fsl_phyksz8081.h"
+#include "arch/sys_arch.h"
 
 #define IP_ADDRSTRLEN       16
 #define MAC_ADDRSTRLEN      20
@@ -13,10 +14,12 @@
 #define FLASH_AREA_SETTINGS_ADDR    0x00300000
 #define FLASH_AREA_CALIBR_ADDR      0x00301000
 #define FLASH_AREA_IDENTITY_ADDR    0x00302000
+#define FLASH_AREA_STM32_ADDR       0x00310000
+#define FLASH_AREA_STM32_SIZE       0x8000
 
 #define DEVICE_NAME         "PULSAR"
 #define HARDWARE_VER        "3.0"
-#define SOFTWARE_VER        "3.8"
+#define SOFTWARE_VER        "4.0"
 
 #define DEFAULT_IP_ADDR     "192.168.60.1"
 #define DEFAULT_NETMASK     "255.255.255.0"
@@ -84,6 +87,7 @@ typedef struct identity_struct {
 
 extern settings_t settings;
 extern identity_t identity;
+extern sys_thread_t oled_display_task;
 
 void settings_init(settings_t *settings);
 int settings_save(settings_t *settings);
@@ -91,5 +95,6 @@ int settings_identity_save(identity_t *identity);
 int settings_reset(void);
 void settings_identity_settings(identity_t *identity, settings_t *settings);
 int settings_set_mac_address(uint8_t (*macAddr)[6]);
+int32_t flash_read(uint32_t addr, uint32_t *buffer, uint32_t len);
 
 #endif /* _SETTINGS_H_ */

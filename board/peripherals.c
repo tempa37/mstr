@@ -307,14 +307,14 @@ lpuart_config_t LPUART2_config = {
   .dataBitsCount = kLPUART_EightDataBits,
   .isMsb = false,
   .stopBitCount = kLPUART_OneStopBit,
-  .txFifoWatermark = 3U,
+  .txFifoWatermark = 0U,
   .rxFifoWatermark = 0U,
   .enableRxRTS = false,
   .enableTxCTS = false,
   .txCtsSource = kLPUART_CtsSourcePin,
   .txCtsConfig = kLPUART_CtsSampleAtStart,
   .rxIdleType = kLPUART_IdleTypeStopBit,
-  .rxIdleConfig = kLPUART_IdleCharacter4,
+  .rxIdleConfig = kLPUART_IdleCharacter1,
   .enableTx = true,
   .enableRx = true
 };

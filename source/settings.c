@@ -72,7 +72,7 @@ static uint16_t settings_crc_identity(identity_t *identity)
     return crc((char *)identity, sizeof(identity_t));
 }
 
-static int32_t flash_read(uint32_t addr, uint32_t *buffer, uint32_t len)
+int32_t flash_read(uint32_t addr, uint32_t *buffer, uint32_t len)
 {
     uint8_t *buffer_u8 = (uint8_t *)buffer;
 
@@ -263,10 +263,10 @@ static void settings_set_default(settings_t *settings, network_t *net)
     settings->serial[RS1].stopbits = 1;
     settings->serial[RS1].parity = PARITY_NONE;
 
-    settings->serial[RS2].baudrate = 9600;
+    settings->serial[RS2].baudrate = 115200;
     settings->serial[RS2].databits = 8;
     settings->serial[RS2].stopbits = 1;
-    settings->serial[RS2].parity = PARITY_NONE;
+    settings->serial[RS2].parity = PARITY_EVEN;
 
     settings->gateway[RS1].mode = MODE_MODBUS_RTU;
     settings->gateway[RS1].port = 502;

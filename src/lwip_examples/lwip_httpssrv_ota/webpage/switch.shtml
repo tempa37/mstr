@@ -13,14 +13,16 @@
         <table style="width: 100%">
             <tr>
                 <th class="tbl"></th>
-                <th class="tbl">Порт 1</th>
-                <th class="tbl">Порт 2</th>
-                <th class="tbl">Порт 3</th>
+                <th class="tbl">Eth4</th>
+                <th class="tbl">Eth1</th>
+                <th class="tbl">Eth2</th>
+                <th class="tbl">Eth3</th>
                 <th class="tbl">Wi-Fi</th>
                 <th class="tbl" style="display: none;">CPU</th>
             </tr>
             <tr>
                 <td class="tbl"><span style="font-weight:bold">Включен</span></td>
+                <td align="center">-</td>
                 <td align="center"><input type="checkbox" id="en_1" name="en_1" value="1"><input type="hidden" name="en_1" value="0"></td>
                 <td align="center"><input type="checkbox" id="en_2" name="en_2" value="1"><input type="hidden" name="en_2" value="0"></td>
                 <td align="center"><input type="checkbox" id="en_3" name="en_3" value="1"><input type="hidden" name="en_3" value="0"></td>
@@ -29,6 +31,7 @@
             </tr>
             <tr>
                 <td class="tbl"><span style="font-weight:bold">Линк</span></td>
+                <td align="center">-</td>
                 <td align="center"><span id="lnk_1">линк</span></td>
                 <td align="center"><span id="lnk_2">линк</span></td>
                 <td align="center"><span id="lnk_3">линк</span></td>
@@ -37,6 +40,7 @@
             </tr>
             <tr>
                 <td class="tbl"><span style="font-weight:bold">Автосогласов.</span></td>
+                <td align="center">-</td>
                 <td align="center">
                     <input type="checkbox" id="an_1" name="an_1" value="1" onchange="autoneg(this, 1)">
                     <input type="hidden" name="an_1" value="0">
@@ -54,6 +58,7 @@
             </tr>
             <tr>
                 <td class="tbl"><span style="font-weight:bold">Упр. потоком</span></td>
+                <td align="center">-</td>
                 <td align="center">
                     <input type="checkbox" id="pause_1" name="pause_1" value="1">
                     <input type="hidden" name="pause_1" value="0">
@@ -71,6 +76,7 @@
             </tr>
             <tr>
                 <td class="tbl"><span style="font-weight:bold">Дуплекс</span></td>
+                <td align="center">-</td>
                 <td align="center">
                     <span>
                         <span id="dpx_1" style="display: inline;">half</span>
@@ -119,6 +125,7 @@
             </tr>
             <tr>
                 <td class="tbl"><span style="font-weight:bold">Скорость</span></td>
+                <td align="center">-</td>
                 <td align="center">
                     <span>
                         <span id="spd_1" style="display: inline;">10</span>

@@ -51,6 +51,7 @@
 #include "tcp_server.h"
 #include "read_write_lock.h"
 #include "charger.h"
+#include "bootloader.h"
 
 /*******************************************************************************
  * Definitions
@@ -91,6 +92,8 @@ static int cgi_calibr_out(HTTPSRV_CGI_REQ_STRUCT *param);
 static int cgi_calibr_bat(HTTPSRV_CGI_REQ_STRUCT *param);
 static int cgi_calibr_json(HTTPSRV_CGI_REQ_STRUCT *param);
 static int cgi_output(HTTPSRV_CGI_REQ_STRUCT *param);
+static int cgi_update_mode(HTTPSRV_CGI_REQ_STRUCT *param);
+static int cgi_update(HTTPSRV_CGI_REQ_STRUCT *param);
 
 static int ssi_ota_status(HTTPSRV_SSI_PARAM_STRUCT *param);
 static int ssi_disabled_input(HTTPSRV_SSI_PARAM_STRUCT *param);
@@ -152,6 +155,8 @@ const HTTPSRV_CGI_LINK_STRUCT cgi_lnk_tbl[] = {
     {"calibrbat", cgi_calibr_bat},
     {"jcalibr", cgi_calibr_json},
     {"output", cgi_output},
+    {"update_mode", cgi_update_mode},
+    {"update", cgi_update},
     {0, 0} // DO NOT REMOVE - last item - end of table
 };
 
@@ -173,6 +178,7 @@ const HTTPSRV_SSI_LINK_STRUCT ssi_lnk_tbl[] = {
 volatile uint64_t global_tick_counter;
 ReadWriteLock_t *charger_lock;
 volatile static bool hlk_flag = false;
+sys_thread_t oled_display_task;
 
 /*******************************************************************************
  * Code
@@ -339,7 +345,7 @@ static int ssi_bq76930_status(HTTPSRV_SSI_PARAM_STRUCT *param)
     sprintf(buf, "\"sys_stat\":\"0x%02X\",\"cellbal\":\"0x%02X\","
             "\"vc1\":%.3f,\"vc2\":%.3f,\"vc3\":%.3f,\"vc4\":%.3f,"
             "\"vc5\":%.3f,\"vc6\":%.3f,\"vc7\":%.3f,\"vc8\":%.3f,\"vc9\":%.3f,"
-            "\"vc10\":%.3f,\"vbat\":%.3f,\"cc\":%.3f,\"cap\":%u,\"ver\":%u.%u",
+            "\"vc10\":%.3f,\"vbat\":%.3f,\"cc\":%.3f,\"cap\":%u,\"ver\":\"%u.%u\"",
             chg_temp.data.bq.status, chg_temp.data.bq.balance,
             (float)(chg_temp.data.bq.cell_volt[0] / 1000.0),
             (float)(chg_temp.data.bq.cell_volt[1] / 1000.0),
@@ -1687,6 +1693,155 @@ static int cgi_output(HTTPSRV_CGI_REQ_STRUCT *param)
     return (response.content_length);
 }
 
+/* Common Gateway Interface callback for Update Mode. */
+static int cgi_update_mode(HTTPSRV_CGI_REQ_STRUCT *param)
+{
+    HTTPSRV_CGI_RES_STRUCT response = {0};
+    response.ses_handle             = param->ses_handle;
+    response.status_code            = HTTPSRV_CODE_OK;
+
+    if (param->request_method == HTTPSRV_REQ_POST)
+    {
+        uint32_t length = 0;
+        uint32_t read;
+        char buffer[CGI_DATA_LENGTH_MAX] = {0};
+
+        length = param->content_length;
+        read = HTTPSRV_cgi_read(param->ses_handle, buffer, (length > sizeof(buffer)) ? sizeof(buffer) : length);
+
+        if (read > 0)
+        {
+            if (strncmp(buffer, "upd_mode", 8) == 0)
+            {
+                WriterLock(charger_lock);
+                charger.update_active = true;
+                WriterUnlock(charger_lock);
+            }
+        }
+
+        /* Write the response using chunked transmission coding. */
+        response.content_type = HTTPSRV_CONTENT_TYPE_HTML;
+        /* Set content length to -1 to indicate unknown content length. */
+        response.content_length = -1;
+        response.data           = "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.0 Transitional//EN\">";
+        response.data_length    = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data        = "<html><head><title>Success</title>";
+        response.data_length = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data        = "<meta http-equiv=\"refresh\" content=\"0; url=battery.shtml\"></head><body></body></html>";
+        response.data_length = strlen(response.data);
+        HTTPSRV_cgi_write(&response);
+        response.data_length = 0;
+        HTTPSRV_cgi_write(&response);
+    }
+
+    return (response.content_length);
+}
+
+/*!
+ * @brief service function
+ */
+static void update_thread(void *arg)
+{
+    uint8_t buff[MFLASH_PAGE_SIZE];
+    uint32_t addr;
+    stm32_err_t err;
+
+    LWIP_UNUSED_ARG(arg);
+
+    vTaskDelay(pdMS_TO_TICKS(500));
+
+    stm32_init();
+
+    err = stm32_erase_memory(EX_EMEM_COMMAND, 0, 256);
+    if (err == STM32_ERR_OK)
+    {
+        PRINTF("STM32: Mass erase completed successfully!\r\n");
+
+        addr = FLASH_AREA_STM32_ADDR;
+
+        for (uint16_t i = 0; i < FLASH_AREA_STM32_SIZE; i += MFLASH_PAGE_SIZE)
+        {
+            flash_read(addr + i, (uint32_t *)buff, MFLASH_PAGE_SIZE);
+            err = stm32_write_memory(TARGET_FLASH_START_ADDRESS + i, buff, MFLASH_PAGE_SIZE);
+            if (err != STM32_ERR_OK)
+                PRINTF("STM32: Address write error = 0x%08X\r\n", TARGET_FLASH_START_ADDRESS + i);
+        }
+    }
+
+    stm32_go(TARGET_FLASH_START_ADDRESS);
+
+    vTaskDelete(NULL);
+}
+
+/* Common Gateway Interface callback for STM32 update. */
+static int cgi_update(HTTPSRV_CGI_REQ_STRUCT *param)
+{
+    struct multipart_read_ctx *mpr_ctx;
+
+    HTTPSRV_CGI_RES_STRUCT response = {0};
+    response.ses_handle             = param->ses_handle;
+    response.status_code            = HTTPSRV_CODE_OK;
+
+    if (param->request_method == HTTPSRV_REQ_POST)
+    {
+        mpr_ctx = (struct multipart_read_ctx *)httpsrv_mem_alloc(sizeof(struct multipart_read_ctx));
+        if (mpr_ctx == NULL)
+        {
+            response.status_code = HTTPSRV_CODE_INTERNAL_ERROR;
+            return (response.content_length);
+        }
+
+        multipart_read_init(mpr_ctx, param->ses_handle);
+
+        while ((mpr_ctx->state == MULTIPART_EXPECT_HEADERS) && (response.status_code == HTTPSRV_CODE_OK))
+        {
+            int headers;
+            headers = multipart_read_headers(mpr_ctx);
+            if (headers <= 0)
+            {
+                response.status_code = HTTPSRV_CODE_BAD_REQ;
+                break;
+            }
+            if (0 == strcmp(mpr_ctx->form_data_name, "update_file"))
+            {
+                partition_t update_partition;
+                int32_t stored;
+
+                update_partition.start = BOOT_FLASH_BASE | FLASH_AREA_STM32_ADDR;
+                update_partition.size  = FLASH_AREA_STM32_SIZE;
+
+                if ((stored = store_update_image(mpr_ctx, update_partition.start, update_partition.size)) <= 0)
+                {
+                    /* Error during upload */
+                    PRINTF("Error during upload\r\n");
+                    response.status_code = HTTPSRV_CODE_INTERNAL_ERROR;
+                }
+
+                if (sys_thread_new("update", update_thread, NULL, 1024, DEFAULT_THREAD_PRIO) == NULL)
+                    LWIP_ASSERT("cgi_update(): Task creation failed.", 0);
+            }
+            else
+            {
+                /* Discard unknown multipart data block */
+                multipart_read_data(mpr_ctx, NULL, -1);
+            }
+        }
+
+        httpsrv_mem_free(mpr_ctx);
+
+        /* Write the response using chunked transmission coding. */
+        response.content_type = HTTPSRV_CONTENT_TYPE_HTML;
+        /* Set content length to -1 to indicate unknown content length. */
+        response.content_length = -1;
+        response.data_length = 0;
+        HTTPSRV_cgi_write(&response);
+    }
+
+    return (response.content_length);
+}
+
 static bool cgi_get_varval(char *src, char *var_name, char *dst, uint32_t length)
 {
     char *name;
@@ -2010,7 +2165,8 @@ int main(void)
     if (sys_thread_new("main", main_thread, NULL, HTTPD_STACKSIZE, HTTPD_PRIORITY) == NULL)
         LWIP_ASSERT("main(): Task creation failed.", 0);
 
-    if (sys_thread_new("oled_display", oled_display_thread, NULL, OLED_DISPLAY_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
+    oled_display_task = sys_thread_new("oled_display", oled_display_thread, NULL, OLED_DISPLAY_STACKSIZE, DEFAULT_THREAD_PRIO);
+    if (oled_display_task == NULL)
         LWIP_ASSERT("main(): Task creation failed.", 0);
 
     if (sys_thread_new("serial_rs1", serial_thread, (void *)RS1, SERIAL_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)

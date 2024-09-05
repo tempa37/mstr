@@ -466,14 +466,17 @@ static void oled_display_set_input_type(bool battery)
 static void oled_display_set_params(float voltage, float current, int error)
 {
     char buffer[16] = {0};
+    bool out = false;
 
-    Paint_ClearWindows(6, 70, 90, 82, BLACK);
-    Paint_ClearWindows(6, 84, 90, 96, BLACK);
+    Paint_ClearWindows(6, 70, 110, 82, BLACK);
+    Paint_ClearWindows(6, 84, 110, 96, BLACK);
+    Paint_ClearWindows(6, 98, 110, 110, BLACK);
 
     if (error == 0)
     {
         Paint_DrawString_EN(6, 70, "Uвых = ", &Courier12R, BLACK, WHITE);
         Paint_DrawString_EN(6, 84, "Iвых = ", &Courier12R, BLACK, WHITE);
+        Paint_DrawString_EN(6, 98, "Выход: ", &Courier12R, BLACK, WHITE);
 
         sprintf(buffer, "%.2f В", voltage);
         Paint_DrawString_EN(55, 70, buffer, &Courier12R, BLACK, WHITE);
@@ -481,6 +484,20 @@ static void oled_display_set_params(float voltage, float current, int error)
         memset(buffer, 0, sizeof(buffer));
         sprintf(buffer, "%.2f А", fabs(current));
         Paint_DrawString_EN(55, 84, buffer, &Courier12R, BLACK, WHITE);
+
+        out = (GPIO_PinRead(GPIO1, 0U) == 0) ? true : false;
+        if (out)
+        {
+            memset(buffer, 0, sizeof(buffer));
+            sprintf(buffer, "Вкл");
+            Paint_DrawString_EN(55, 98, buffer, &Courier12R, BLACK, WHITE);
+        }
+        else
+        {
+            memset(buffer, 0, sizeof(buffer));
+            sprintf(buffer, "Выкл");
+            Paint_DrawString_EN(55, 98, buffer, &Courier12R, BLACK, RED);
+        }
     }
     else if (error == 1)
     {
@@ -610,6 +627,28 @@ static void oled_display_set_screen_two_changes(void)
     }
 }
 
+static void oled_display_set_screen_shutdown(uint8_t *image)
+{
+    Paint_NewImage(image, OLED_WIDTH, OLED_HEIGHT, 0, BLACK);
+    Paint_SetScale(65);
+    Paint_SelectImage(image);
+    Paint_ClearWindows(0, 0, OLED_WIDTH, OLED_HEIGHT, BLACK);
+
+    Paint_DrawRectangle(1, 1, 128, 128, WHITE, DOT_PIXEL_1X1, DRAW_FILL_EMPTY);
+    Paint_DrawString_EN(15, 46, "ВЫКЛЮЧЕНИЕ", &Courier16R, BLACK, WHITE);
+}
+
+static void oled_display_set_screen_update(uint8_t *image)
+{
+    Paint_NewImage(image, OLED_WIDTH, OLED_HEIGHT, 0, BLACK);
+    Paint_SetScale(65);
+    Paint_SelectImage(image);
+    Paint_ClearWindows(0, 0, OLED_WIDTH, OLED_HEIGHT, BLACK);
+
+    Paint_DrawRectangle(1, 1, 128, 128, WHITE, DOT_PIXEL_1X1, DRAW_FILL_EMPTY);
+    Paint_DrawString_EN(15, 46, "ОБНОВЛЕНИЕ", &Courier16R, BLACK, WHITE);
+}
+
 void oled_display_routine(void)
 {
     uint8_t *image = image_buffer;
@@ -646,4 +685,32 @@ void oled_display_routine(void)
         oled_display_set_screen_clear(image);
         oled_display_render(image);
     }
+}
+
+void oled_display_shutdown(void)
+{
+    uint8_t *image = image_buffer;
+
+    vTaskSuspend(oled_display_task);
+    LPSPI_MasterTransferAbortEDMA(LPSPI1_PERIPHERAL, &LPSPI1_handle);
+    xSemaphoreGive(lpspi_event);
+
+    oled_display_reinit();
+    oled_display_set_screen_shutdown(image);
+    oled_display_render(image);
+    oled_display_sleep(OLED_SLEEP_OFF);
+}
+
+void oled_display_update(void)
+{
+    uint8_t *image = image_buffer;
+
+    vTaskSuspend(oled_display_task);
+    LPSPI_MasterTransferAbortEDMA(LPSPI1_PERIPHERAL, &LPSPI1_handle);
+    xSemaphoreGive(lpspi_event);
+
+    oled_display_reinit();
+    oled_display_set_screen_update(image);
+    oled_display_render(image);
+    oled_display_sleep(OLED_SLEEP_OFF);
 }
