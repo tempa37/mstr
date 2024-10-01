@@ -52,6 +52,7 @@
 #include "read_write_lock.h"
 #include "charger.h"
 #include "bootloader.h"
+#include "udp_server.h"
 
 /*******************************************************************************
  * Definitions
@@ -179,6 +180,7 @@ volatile uint64_t global_tick_counter;
 ReadWriteLock_t *charger_lock;
 volatile static bool hlk_flag = false;
 sys_thread_t oled_display_task;
+volatile bool rs_recv_flag;
 
 /*******************************************************************************
  * Code
@@ -256,7 +258,7 @@ static int ssi_main_status(HTTPSRV_SSI_PARAM_STRUCT *param)
     ReaderUnlock(charger_lock);
 
     rs[0] = (GPIO_PinRead(GPIO2, 30U) == 0) ? true : false;
-    rs[1] = (GPIO_PinRead(GPIO1, 15U) == 0) ? true : false;
+    rs[1] = false;
     out = (GPIO_PinRead(GPIO1, 0U) == 0) ? true : false;
 
     memset(buf, 0, sizeof(buf));
@@ -1631,6 +1633,15 @@ static int cgi_calibr_json(HTTPSRV_CGI_REQ_STRUCT *param)
     return (response.content_length);
 }
 
+static TimerHandle_t output_timer = NULL;
+
+void output_timer_callback(TimerHandle_t timer)
+{
+    GPIO_PinWrite(GPIO1, 0U, 0);
+    xTimerDelete(timer, 0);
+    output_timer = NULL;
+}
+
 /* Common Gateway Interface callback for Output management. */
 static int cgi_output(HTTPSRV_CGI_REQ_STRUCT *param)
 {
@@ -1645,6 +1656,7 @@ static int cgi_output(HTTPSRV_CGI_REQ_STRUCT *param)
         char buffer[CGI_DATA_LENGTH_MAX] = {0};
         char cgi_data[MIN_BUF_SIZE * 2];
         bool enable = false;
+        uint32_t time;
 
         length = param->content_length;
         read = HTTPSRV_cgi_read(param->ses_handle, buffer, (length > sizeof(buffer)) ? sizeof(buffer) : length);
@@ -1665,6 +1677,20 @@ static int cgi_output(HTTPSRV_CGI_REQ_STRUCT *param)
                 memset(cgi_data, 0, sizeof(cgi_data));
                 cgi_get_varval(buffer, "enable", cgi_data, sizeof(cgi_data));
                 settings.out.enable = strtoul(cgi_data, NULL, 10);
+            }
+            else if (strncmp(buffer, "time", 4) == 0)
+            {
+                memset(cgi_data, 0, sizeof(cgi_data));
+                cgi_get_varval(buffer, "time", cgi_data, sizeof(cgi_data));
+                time = strtoul(cgi_data, NULL, 10);
+                time *= 1000;
+
+                if (output_timer == NULL)
+                {
+                    GPIO_PinWrite(GPIO1, 0U, 1);
+                    output_timer = xTimerCreate("output_timer", pdMS_TO_TICKS(time), pdFALSE, NULL, output_timer_callback);
+                    xTimerStart(output_timer, 0);
+                }
             }
         }
 
@@ -2018,6 +2044,25 @@ static void tcp_server_thread(void *arg)
     vTaskDelete(NULL);
 }
 
+/*!
+ * @brief UDP server function
+ */
+static void udp_server_thread(void *arg)
+{
+    LWIP_UNUSED_ARG(arg);
+    int socket;
+
+    socket = udp_server_init(UDP_PORT);
+
+    while (1)
+    {
+        udp_server_routine(socket);
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+
+    vTaskDelete(NULL);
+}
+
 static void reset_routine(uint64_t curr_time)
 {
     static uint64_t reset_prev_time = 0;
@@ -2079,6 +2124,40 @@ static void hlk_reset_routine(void)
     }
 }
 
+static void rs_led_routine(void)
+{
+    bool led_state;
+    static bool prev_state;
+
+    led_state = (GPIO_PinRead(GPIO2, 30U) == 0) ? true : false;
+
+    if (led_state)
+    {
+        if (rs_recv_flag)
+        {
+            rs_recv_flag = false;
+
+            if (!prev_state)
+            {
+                prev_state = true;
+                GPIO_PinWrite(GPIO1, 15U, 1);
+                return;
+            }
+            prev_state = false;
+            GPIO_PinWrite(GPIO1, 15U, 0);
+        }
+        else
+        {
+            prev_state = true;
+            GPIO_PinWrite(GPIO1, 15U, 1);
+        }
+    }
+    else
+    {
+        GPIO_PinWrite(GPIO1, 15U, 0);
+    }
+}
+
 /*!
  * @brief service function
  */
@@ -2093,6 +2172,7 @@ static void service_thread(void *arg)
         reset_routine(curr_time);
         watchdog_routine();
         led_routine();
+        rs_led_routine();
         hlk_reset_routine();
         vTaskDelay(pdMS_TO_TICKS(100));
     }
@@ -2176,6 +2256,9 @@ int main(void)
         LWIP_ASSERT("main(): Task creation failed.", 0);
 
     if (sys_thread_new("tcp_server", tcp_server_thread, NULL, TCP_SERVER_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
+        LWIP_ASSERT("main(): Task creation failed.", 0);
+
+    if (sys_thread_new("udp_server", udp_server_thread, NULL, UDP_SERVER_STACKSIZE, DEFAULT_THREAD_PRIO) == NULL)
         LWIP_ASSERT("main(): Task creation failed.", 0);
 
     if (sys_thread_new("service", service_thread, NULL, 256, DEFAULT_THREAD_PRIO) == NULL)

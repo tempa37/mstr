@@ -114,7 +114,6 @@ void tcp_server_routine(int listen_sock)
     modbus_data_t mb_data;
     uint32_t len;
     uint16_t data[10] = {0};
-    charger_struct_t chg_temp;
 
     recv_tv.tv_sec = 30;
     recv_tv.tv_usec = 0;
@@ -144,17 +143,7 @@ void tcp_server_routine(int listen_sock)
             }
             modbus_tcp_read(&mb_data);
 
-            ReaderLock(charger_lock);
-            chg_temp = charger;
-            ReaderUnlock(charger_lock);
-
-            data[0] = (uint16_t)(charger_calc_voltage(chg_temp.data.ina.voltage, chg_temp.data.cal));
-            data[1] = (uint16_t)(charger_calc_current((int16_t)chg_temp.data.ina.current, chg_temp.data.cal));
-            data[2] = chg_temp.info.level;
-            data[3] = chg_temp.info.source;
-            data[4] = chg_temp.info.mode;
-            data[5] = (GPIO_PinRead(GPIO2, 30U) == 0) ? true : false;
-            data[6] = (GPIO_PinRead(GPIO1, 0U) == 0) ? true : false;
+            modbus_get_registers(data);
 
             len = modbus_tcp_response(&mb_data, tcp_server_callback);
             if (len)
@@ -180,12 +169,5 @@ void tcp_server_routine(int listen_sock)
 
 void tcp_server_callback(uint16_t reg, uint16_t val)
 {
-    switch (reg) {
-    case 6:
-        if (val)
-            GPIO_PinWrite(GPIO1, 0U, 0);
-        else
-            GPIO_PinWrite(GPIO1, 0U, 1);
-        break;
-    }
+    modbus_set_register(reg, val);
 }

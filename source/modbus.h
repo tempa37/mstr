@@ -100,5 +100,7 @@ void modbus_rtu_tcp(modbus_data_t *tcp, modbus_data_t *rtu, uint32_t *len);
 uint32_t modbus_rtu_master_request(uint8_t id, uint16_t s_addr, uint16_t num, modbus_data_t *rtu);
 int modbus_rtu_master_response(modbus_data_t *rtu);
 uint32_t modbus_rtu_master_output(uint8_t id, uint16_t s_addr, uint16_t val, modbus_data_t *rtu);
+void modbus_set_register(uint16_t reg, uint16_t val);
+void modbus_get_registers(uint16_t *data);
 
 #endif /* _MODBUS_H_ */

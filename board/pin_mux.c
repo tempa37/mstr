@@ -187,13 +187,13 @@ void BOARD_InitPins(void) {
   GPIO_PinInit(GPIO1, 14U, &RS1_OUPUT_config);
 
   /* GPIO configuration of RS1_INPUT on GPIO_AD_B0_15 (pin L10) */
-  gpio_pin_config_t RS1_INPUT_config = {
-      .direction = kGPIO_DigitalInput,
+  gpio_pin_config_t RS1_LED_config = {
+      .direction = kGPIO_DigitalOutput,
       .outputLogic = 0U,
       .interruptMode = kGPIO_NoIntmode
   };
   /* Initialize GPIO functionality on GPIO_AD_B0_15 (pin L10) */
-  GPIO_PinInit(GPIO1, 15U, &RS1_INPUT_config);
+  GPIO_PinInit(GPIO1, 15U, &RS1_LED_config);
 
   /* GPIO configuration of SOFT_RESET on GPIO_B0_02 (pin E8) */
   gpio_pin_config_t SOFT_RESET_config = {

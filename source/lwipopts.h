@@ -190,7 +190,7 @@ void sys_mark_tcpip_thread(void);
 
 /* ---------- UDP options ---------- */
 #ifndef LWIP_UDP
-#define LWIP_UDP 0
+#define LWIP_UDP 1
 #endif
 #ifndef UDP_TTL
 #define UDP_TTL 255

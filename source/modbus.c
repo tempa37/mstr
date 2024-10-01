@@ -7,6 +7,11 @@
  */
 
 #include "modbus.h"
+#include "charger.h"
+#include "read_write_lock.h"
+#include "fsl_gpio.h"
+#include "timers.h"
+#include "fsl_debug_console.h"
 
 static modbus_settings_t mb_set = {
     .slave_id = 0x01,
@@ -16,6 +21,7 @@ static modbus_settings_t mb_set = {
 };
 
 static uint8_t rtu_id[2] = {0x01, 0x01};
+extern ReadWriteLock_t *charger_lock;
 
 static const uint16_t crc16table[] = {
     0x0000, 0xC0C1, 0xC181, 0x0140, 0xC301, 0x03C0, 0x0280, 0xC241,
@@ -101,8 +107,11 @@ static modbus_status_t modbus_rtu_validate(uint32_t port, uint8_t *data)
     if ((rtu.reg_addr < mb_set.reg_addr_start) || (rtu.reg_addr >= (mb_set.reg_addr_start + mb_set.reg_num_max)))
         return MODBUS_REG_ADDR_ERROR;
 
-    if ((rtu.reg_num > mb_set.reg_num_max) || ((rtu.reg_addr + rtu.reg_num) > (mb_set.reg_addr_start + mb_set.reg_num_max)))
-        return MODBUS_REG_NUM_ERROR;
+    if (rtu.func_code == mb_set.func_code[0])
+    {
+        if ((rtu.reg_num > mb_set.reg_num_max) || ((rtu.reg_addr + rtu.reg_num) > (mb_set.reg_addr_start + mb_set.reg_num_max)))
+            return MODBUS_REG_NUM_ERROR;
+    }
 
     crc = modbus_crc(data, MODBUS_ADU_WITHOUT_CRC_SIZE);
     if ((crc ^ rtu.crc) != 0)
@@ -238,8 +247,11 @@ static modbus_status_t modbus_tcp_validate(uint8_t *data)
     if ((tcp.reg_addr < mb_set.reg_addr_start) || (tcp.reg_addr >= (mb_set.reg_addr_start + mb_set.reg_num_max)))
         return MODBUS_REG_ADDR_ERROR;
 
-    if ((tcp.reg_num > mb_set.reg_num_max) || ((tcp.reg_addr + tcp.reg_num) > (mb_set.reg_addr_start + mb_set.reg_num_max)))
-        return MODBUS_REG_NUM_ERROR;
+    if (tcp.func_code == mb_set.func_code[0])
+    {
+        if ((tcp.reg_num > mb_set.reg_num_max) || ((tcp.reg_addr + tcp.reg_num) > (mb_set.reg_addr_start + mb_set.reg_num_max)))
+            return MODBUS_REG_NUM_ERROR;
+    }
 
     return MODBUS_OK;
 }
@@ -534,4 +546,47 @@ static void modbus_rtu_set_reg(modbus_data_t *mbd, struct modbus_rtu *recv,
 {
     mbd->data[recv->reg_addr] = recv->reg_val;
     set_callback(recv->reg_addr, recv->reg_val);
+}
+
+void reboot(TimerHandle_t timer)
+{
+    PRINTF("SystemReset\r\n");
+    vTaskDelay(100 / portTICK_PERIOD_MS);
+    NVIC_SystemReset();
+}
+
+void modbus_set_register(uint16_t reg, uint16_t val)
+{
+    switch (reg) {
+    case 0:
+        if (val == 12345)
+        {
+            TimerHandle_t timer = xTimerCreate("timer", pdMS_TO_TICKS(1000), pdFALSE, NULL, reboot);
+            xTimerStart(timer, 0);
+        }
+        break;
+    case 6:
+        if (val)
+            GPIO_PinWrite(GPIO1, 0U, 0);
+        else
+            GPIO_PinWrite(GPIO1, 0U, 1);
+        break;
+    }
+}
+
+void modbus_get_registers(uint16_t *data)
+{
+    charger_struct_t chg_temp;
+
+    ReaderLock(charger_lock);
+    chg_temp = charger;
+    ReaderUnlock(charger_lock);
+
+    data[0] = (uint16_t)(charger_calc_voltage(chg_temp.data.ina.voltage, chg_temp.data.cal));
+    data[1] = (uint16_t)(charger_calc_current((int16_t)chg_temp.data.ina.current, chg_temp.data.cal));
+    data[2] = chg_temp.info.level;
+    data[3] = chg_temp.info.source;
+    data[4] = chg_temp.info.mode;
+    data[5] = (GPIO_PinRead(GPIO2, 30U) == 0) ? true : false;
+    data[6] = (GPIO_PinRead(GPIO1, 0U) == 0) ? true : false;
 }
