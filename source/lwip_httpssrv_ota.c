@@ -2180,6 +2180,22 @@ static void service_thread(void *arg)
     vTaskDelete(NULL);
 }
 
+void vApplicationStackOverflowHook(TaskHandle_t xTask, char *pcTaskName)
+{
+    (void)xTask;
+
+    PRINTF("FreeRTOS: stack overflow occurred in %s\r\n", pcTaskName);
+    taskDISABLE_INTERRUPTS();
+    for (;;);
+}
+
+void vApplicationMallocFailedHook(void)
+{
+    PRINTF("FreeRTOS malloc() failed\r\n");
+    taskDISABLE_INTERRUPTS();
+    for (;;);
+}
+
 /*!
  * @brief Main function.
  */
