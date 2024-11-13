@@ -326,10 +326,13 @@ static void serial_mode_master_routine(uint32_t port)
                 WriterLock(charger_lock);
                 memcpy(&charger.data, data, sizeof(uint16_t) * SERIAL_REG_NUM);
                 charger.stat.error = false;
+
                 if (charger.data.bq.ship_mode && !ship_mode)
                 {
                     ship_mode = true;
                     oled_display_shutdown();
+                    DELAY_MS(5000);
+                    NVIC_SystemReset();
                 }
                 WriterUnlock(charger_lock);
             }
