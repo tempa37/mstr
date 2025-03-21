@@ -649,9 +649,45 @@ static void oled_display_set_screen_update(uint8_t *image)
     Paint_DrawString_EN(15, 46, "ОБНОВЛЕНИЕ", &Courier16R, BLACK, WHITE);
 }
 
+static void oled_display_set_ipaddr_init(uint8_t *image)
+{
+    char buff[128];
+
+    Paint_DrawString_EN(2, 4, "IP-адрес", &Courier12R, BLACK, GREEN);
+
+    memset(buff, 0, sizeof(buff));
+    sprintf(buff, "%s", settings.network.ip_addr);
+    Paint_DrawString_EN(2, 18, buff, &Courier12R, BLACK, WHITE);
+
+    Paint_DrawString_EN(2, 34, "Маска", &Courier12R, BLACK, GREEN);
+
+    memset(buff, 0, sizeof(buff));
+    sprintf(buff, "%s", settings.network.ip_mask);
+    Paint_DrawString_EN(2, 48, buff, &Courier12R, BLACK, WHITE);
+
+    Paint_DrawString_EN(2, 64, "Шлюз", &Courier12R, BLACK, GREEN);
+
+    memset(buff, 0, sizeof(buff));
+    sprintf(buff, "%s", settings.network.ip_gtw);
+    Paint_DrawString_EN(2, 78, buff, &Courier12R, BLACK, WHITE);
+
+    Paint_DrawString_EN(2, 94, "MAC-адрес", &Courier12R, BLACK, GREEN);
+
+    memset(buff, 0, sizeof(buff));
+    sprintf(buff, "%s", settings.network.mac);
+    Paint_DrawString_EN(2, 108, buff, &Courier12R, BLACK, WHITE);
+}
+
 void oled_display_routine(void)
 {
     uint8_t *image = image_buffer;
+
+    oled_display_reinit();
+    oled_display_set_screen_clear(image);
+    oled_display_set_ipaddr_init(image);
+    oled_display_render(image);
+    oled_display_sleep(OLED_SLEEP_OFF);
+    DELAY_MS(10000);
 
     while (1)
     {
