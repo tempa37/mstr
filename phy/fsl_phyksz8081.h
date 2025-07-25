@@ -38,7 +38,7 @@
 
 /*! @brief PHY operations structure. */
 extern const phy_operations_t phyksz8081_ops;
-extern mdio_handle_t *main_mdio_handle;
+//extern mdio_handle_t *main_mdio_handle;
 
 /*******************************************************************************
  * API

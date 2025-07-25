@@ -7,6 +7,8 @@
 
 #include "fsl_phyrtl8306.h"
 #include "fsl_debug_console.h"
+#include "fsl_gpio.h"
+#include "task.h"
 
 /*******************************************************************************
  * Definitions
@@ -17,7 +19,7 @@
 #define PHY_CONTROL2_REG 0x1FU /*!< The PHY control two register. */
 
 /*! @brief Defines the PHY RTL8306 ID number. */
-#define PHY_CONTROL_ID1 0x1CU /*!< The PHY ID1 */
+#define PHY_CONTROL_ID1 0x22U /*!< The PHY ID1 */
 
 /*! @brief Defines the mask flag of operation mode in control registers */
 #define PHY_CTL2_REMOTELOOP_MASK    0x0004U /*!< The PHY remote loopback mask. */
@@ -38,16 +40,20 @@
 #define PHY_STATUS_REG              0x01U
 #define PHY_AN_ADVERT_REG           0x04U
 #define PHY_AN_LINK_PART_REG        0x05U
+#define PHY_CTRL_REG                0x1FU
 /*! @brief Defines the mask flag of operation mode in control register */
 #define PHY_CONTROL_SPEED_MASK      0x2000U
 #define PHY_CONTROL_AN_EN_MASK      0x1000U
 #define PHY_CONTROL_PWR_DWN_MASK    0x0800U
 #define PHY_CONTROL_AN_REST_MASK    0x0200U
 #define PHY_CONTROL_DUPLEX_MASK     0x0100U
+
+#define PHY_CTRL_SPEED_MASK         0x0020U
+#define PHY_CTRL_DUPLEX_MASK        0x0008U
 /*! @brief Defines the mask flag of operation mode in status register */
 #define PHY_STATUS_LINK_MASK        0x0004U
 /*! @brief Defines the mask flag of operation mode in auto-negotiation register */
-#define PHY_AN_ADVERT_PAUSE_MASK    0x0400U
+#define PHY_AN_ADVERT_PAUSE_MASK    0x0C00U
 #define PHY_AN_ADVERT_MODE_MASK     0x01E0U
 /*! @brief Defines the mask flag of operation mode in auto-negotiation partner register */
 #define PHY_AN_LINK_PART_PAUSE_MASK 0x0400U
@@ -68,7 +74,7 @@ const phy_operations_t phyrtl8306_ops = {.phyInit            = PHY_RTL8306_Init,
                                          .setLinkSpeedDuplex = PHY_RTL8306_SetLinkSpeedDuplex,
                                          .enableLoopback     = PHY_RTL8306_EnableLoopback};
 
-//mdio_handle_t *main_mdio_handle;
+mdio_handle_t *main_mdio_handle;
 
 /*******************************************************************************
  * Code
@@ -82,7 +88,7 @@ status_t PHY_RTL8306_Init(phy_handle_t *handle, const phy_config_t *config)
 
     /* Init MDIO interface. */
     MDIO_Init(handle->mdioHandle);
-    //main_mdio_handle = handle->mdioHandle;
+    main_mdio_handle = handle->mdioHandle;
 
     /* Assign phy address. */
     handle->phyAddr = config->phyAddr;
@@ -100,11 +106,11 @@ status_t PHY_RTL8306_Init(phy_handle_t *handle, const phy_config_t *config)
 
     if (counter == 0U)
     {
-        PRINTF("RTL830x switch not found!!!\r\n");
+        PRINTF("KSZ8567 switch not found!!!\r\n");
     }
     else
     {
-        PRINTF("RTL830x switch detected!!!\r\n");
+        PRINTF("KSZ8567 switch detected!!!\r\n");
     }
 
 #if 0
@@ -382,20 +388,35 @@ status_t PHY_RTL8306_GetPortStatus(mdio_handle_t *handle, uint32_t phy, rtl_stat
     result = MDIO_Read(handle, phy, PHY_CONTROL_REG, &reg_val);
     if (result == kStatus_Success)
     {
-        if (reg_val & PHY_CONTROL_SPEED_MASK)
-            rtl->speed = 100;
-
         if (reg_val & PHY_CONTROL_AN_EN_MASK)
             rtl->an = true;
 
+        if (rtl->an == false)
+        {
+            if (reg_val & PHY_CONTROL_SPEED_MASK)
+                rtl->speed = 100;
+
+            if (reg_val & PHY_CONTROL_DUPLEX_MASK)
+                rtl->duplex = true;
+        }
+
         if (reg_val & PHY_CONTROL_PWR_DWN_MASK)
             rtl->en = true;
-
-        if (reg_val & PHY_CONTROL_DUPLEX_MASK)
-            rtl->duplex = true;
     }
 
-    /* read twice to get actual link status */
+    if (rtl->an == true)
+    {
+        result = MDIO_Read(handle, phy, PHY_CTRL_REG, &reg_val);
+        if (result == kStatus_Success)
+        {
+            if (reg_val & PHY_CTRL_SPEED_MASK)
+                rtl->speed = 100;
+
+            if (reg_val & PHY_CTRL_DUPLEX_MASK)
+                rtl->duplex = true;
+        }
+    }
+
     result = MDIO_Read(handle, phy, PHY_STATUS_REG, &reg_val);
     if (result == kStatus_Success)
     {
@@ -441,11 +462,14 @@ status_t PHY_RTL8306_SetPortStatus(mdio_handle_t *handle, uint32_t phy, rtl_set_
     {
         if (rtl->an)
         {
-            reg_val |= (PHY_CONTROL_AN_EN_MASK/* | PHY_CONTROL_AN_REST_MASK*/);
+            reg_val |= PHY_CONTROL_AN_EN_MASK;
+            reg_val |= 0x40; //reserved
+            reg_val |= 0x200; //restart auto-negotiation
         }
         else
         {
             reg_val &= ~PHY_CONTROL_AN_EN_MASK;
+            reg_val &= ~0x40; //reserved
 
             if (rtl->speed == 100)
                 reg_val |= PHY_CONTROL_SPEED_MASK;
@@ -472,20 +496,17 @@ status_t PHY_RTL8306_SetPortStatus(mdio_handle_t *handle, uint32_t phy, rtl_set_
 status_t PHY_RTL8306_InitSwitch(mdio_handle_t *handle, rtl_set_t *rtl)
 {
     status_t result;
-    rtl_set_t rtl_temp;
-    uint32_t port_order[3] = {1, 2, 3};
+    uint32_t port_order[4] = {1, 2, 3, 4};
 
-    for (uint32_t i = 0; i < 3; i++)
+    // reset switch
+    GPIO_PinWrite(GPIO2, 31U, 0U);
+    vTaskDelay(pdMS_TO_TICKS(100));
+
+    GPIO_PinWrite(GPIO2, 31U, 1U);
+    vTaskDelay(pdMS_TO_TICKS(300));
+
+    for (uint32_t i = 0; i < 4; i++)
         result = PHY_RTL8306_SetPortStatus(handle, port_order[i], &rtl[i]);
-
-    rtl_temp.en = 1;
-    rtl_temp.an = 1;
-    rtl_temp.pause = 1;
-    rtl_temp.duplex = 1;
-    rtl_temp.speed = 100;
-
-    PHY_RTL8306_SetPortStatus(handle, 0, &rtl_temp);
-    PHY_RTL8306_SetPortStatus(handle, 4, &rtl_temp);
 
     return result;
 }

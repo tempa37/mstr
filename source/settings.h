@@ -18,8 +18,8 @@
 #define FLASH_AREA_STM32_SIZE       0x8000
 
 #define DEVICE_NAME         "PULSAR"
-#define HARDWARE_VER        "3.0"
-#define SOFTWARE_VER        "4.3"
+#define HARDWARE_VER        "4.0"
+#define SOFTWARE_VER        "5.0"
 
 #define DEFAULT_IP_ADDR     "192.168.60.1"
 #define DEFAULT_NETMASK     "255.255.255.0"
@@ -75,7 +75,7 @@ typedef struct settings_struct {
     network_t network;
     serial_t serial[2];
     gateway_t gateway[2];
-    rtl_set_t rtl[3];
+    rtl_set_t rtl[4];
     output_t out;
 } settings_t;
 

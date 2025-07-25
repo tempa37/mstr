@@ -391,17 +391,17 @@ static int ssi_switch_status(HTTPSRV_SSI_PARAM_STRUCT *param)
 
     memset(buf, 0, sizeof(buf));
     for (uint32_t i = 0; i < 5; i++)
-        PHY_RTL8306_GetPortStatus(main_mdio_handle, i, &rtl[i]);
+        PHY_RTL8306_GetPortStatus(main_mdio_handle, i + 1, &rtl[i]);
 
     sprintf(buf, "\"en_\":[%u,%u,%u,%u,%u],\"lnk_\":[%u,%u,%u,%u,%u],"
             "\"an_\":[%u,%u,%u,%u,%u],\"pause_\":[%u,%u,%u,%u,%u],"
             "\"dpx_\":[%u,%u,%u,%u,%u],\"spd_\":[%u,%u,%u,%u,%u]",
-            rtl[1].en, rtl[2].en, rtl[3].en, rtl[0].en, rtl[4].en,
-            rtl[1].link, rtl[2].link, rtl[3].link, rtl[0].link, rtl[4].link,
-            rtl[1].an, rtl[2].an, rtl[3].an, rtl[0].an, rtl[4].an,
-            rtl[1].pause, rtl[2].pause, rtl[3].pause, rtl[0].pause, rtl[4].pause,
-            rtl[1].duplex, rtl[2].duplex, rtl[3].duplex, rtl[0].duplex, rtl[4].duplex,
-            rtl[1].speed, rtl[2].speed, rtl[3].speed, rtl[0].speed, rtl[4].speed);
+            rtl[0].en, rtl[1].en, rtl[2].en, rtl[3].en, rtl[4].en,
+            rtl[0].link, rtl[1].link, rtl[2].link, rtl[3].link, rtl[4].link,
+            rtl[0].an, rtl[1].an, rtl[2].an, rtl[3].an, rtl[4].an,
+            rtl[0].pause, rtl[1].pause, rtl[2].pause, rtl[3].pause, rtl[4].pause,
+            rtl[0].duplex, rtl[1].duplex, rtl[2].duplex, rtl[3].duplex, rtl[4].duplex,
+            rtl[0].speed, rtl[1].speed, rtl[2].speed, rtl[3].speed, rtl[4].speed);
 
     HTTPSRV_ssi_write(param->ses_handle, buf, strlen(buf));
     return (0);
@@ -1389,19 +1389,19 @@ static int cgi_switch_settings(HTTPSRV_CGI_REQ_STRUCT *param)
         uint32_t read;
         char buffer[CGI_DATA_LENGTH_MAX] = {0};
         char cgi_data[MIN_BUF_SIZE * 2];
-        char *en[3] = {"en_1", "en_2", "en_3"};
-        char *an[3] = {"an_1", "an_2", "an_3"};
-        char *pause[3] = {"pause_1", "pause_2", "pause_3"};
-        char *dpx[3] = {"dpxc_1", "dpxc_2", "dpxc_3"};
-        char *spd[3] = {"spdc_1", "spdc_2", "spdc_3"};
-        uint32_t port_order[3] = {1, 2, 3};
+        char *en[4] = {"en_1", "en_2", "en_3", "en_4"};
+        char *an[4] = {"an_1", "an_2", "an_3", "an_4"};
+        char *pause[4] = {"pause_1", "pause_2", "pause_3", "pause_4"};
+        char *dpx[4] = {"dpxc_1", "dpxc_2", "dpxc_3", "dpxc_4"};
+        char *spd[4] = {"spdc_1", "spdc_2", "spdc_3", "spdc_4"};
+        uint32_t port_order[4] = {1, 2, 3, 4};
 
         length = param->content_length;
         read = HTTPSRV_cgi_read(param->ses_handle, buffer, (length > sizeof(buffer)) ? sizeof(buffer) : length);
 
         if (read > 0)
         {
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < 4; i++)
             {
                 memset(cgi_data, 0, sizeof(cgi_data));
                 cgi_get_varval(buffer, en[i], cgi_data, sizeof(cgi_data));
@@ -1424,7 +1424,7 @@ static int cgi_switch_settings(HTTPSRV_CGI_REQ_STRUCT *param)
                 settings.rtl[i].speed = strtoul(cgi_data, NULL, 10);
             }
 
-            for (uint32_t i = 0; i < 3; i++)
+            for (uint32_t i = 0; i < 4; i++)
                 PHY_RTL8306_SetPortStatus(main_mdio_handle, port_order[i], &settings.rtl[i]);
         }
 

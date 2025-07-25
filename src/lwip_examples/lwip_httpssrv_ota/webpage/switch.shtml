@@ -13,34 +13,30 @@
         <table style="width: 100%">
             <tr>
                 <th class="tbl"></th>
-                <th class="tbl">Eth4</th>
                 <th class="tbl">Eth1</th>
                 <th class="tbl">Eth2</th>
                 <th class="tbl">Eth3</th>
+                <th class="tbl">Eth4</th>
                 <th class="tbl">Wi-Fi</th>
-                <th class="tbl" style="display: none;">CPU</th>
             </tr>
             <tr>
                 <td class="tbl"><span style="font-weight:bold">Включен</span></td>
-                <td align="center">-</td>
                 <td align="center"><input type="checkbox" id="en_1" name="en_1" value="1"><input type="hidden" name="en_1" value="0"></td>
                 <td align="center"><input type="checkbox" id="en_2" name="en_2" value="1"><input type="hidden" name="en_2" value="0"></td>
                 <td align="center"><input type="checkbox" id="en_3" name="en_3" value="1"><input type="hidden" name="en_3" value="0"></td>
-                <td align="center"><input type="checkbox" id="en_4" disabled="disabled"></td>
-                <td align="center" style="display: none;"><input type="checkbox" id="en_5" disabled="disabled"></td>
+                <td align="center"><input type="checkbox" id="en_4" name="en_4" value="1"><input type="hidden" name="en_4" value="0"></td>
+                <td align="center"><input type="checkbox" id="en_5" disabled="disabled"></td>
             </tr>
             <tr>
                 <td class="tbl"><span style="font-weight:bold">Линк</span></td>
-                <td align="center">-</td>
                 <td align="center"><span id="lnk_1">линк</span></td>
                 <td align="center"><span id="lnk_2">линк</span></td>
                 <td align="center"><span id="lnk_3">линк</span></td>
                 <td align="center"><span id="lnk_4">линк</span></td>
-                <td align="center" style="display: none;"><span id="lnk_5">линк</span></td>
+                <td align="center"><span id="lnk_5">линк</span></td>
             </tr>
             <tr>
                 <td class="tbl"><span style="font-weight:bold">Автосогласов.</span></td>
-                <td align="center">-</td>
                 <td align="center">
                     <input type="checkbox" id="an_1" name="an_1" value="1" onchange="autoneg(this, 1)">
                     <input type="hidden" name="an_1" value="0">
@@ -53,12 +49,14 @@
                     <input type="checkbox" id="an_3" name="an_3" value="1" onchange="autoneg(this, 3)">
                     <input type="hidden" name="an_3" value="0">
                 </td>
-                <td align="center"><input type="checkbox" id="an_4" disabled="disabled"></td>
-                <td align="center" style="display: none;"><input type="checkbox" id="an_5" disabled="disabled"></td>
+                <td align="center">
+                    <input type="checkbox" id="an_4" name="an_4" value="1" onchange="autoneg(this, 4)">
+                    <input type="hidden" name="an_4" value="0">
+                </td>
+                <td align="center"><input type="checkbox" id="an_5" disabled="disabled"></td>
             </tr>
             <tr>
                 <td class="tbl"><span style="font-weight:bold">Упр. потоком</span></td>
-                <td align="center">-</td>
                 <td align="center">
                     <input type="checkbox" id="pause_1" name="pause_1" value="1">
                     <input type="hidden" name="pause_1" value="0">
@@ -71,12 +69,14 @@
                     <input type="checkbox" id="pause_3" name="pause_3" value="1">
                     <input type="hidden" name="pause_3" value="0">
                 </td>
-                <td align="center"><input type="checkbox" id="pause_4" disabled="disabled"></td>
-                <td align="center" style="display: none;"><input type="checkbox" id="pause_5" disabled="disabled"></td>
+                <td align="center">
+                    <input type="checkbox" id="pause_4" name="pause_4" value="1">
+                    <input type="hidden" name="pause_4" value="0">
+                </td>
+                <td align="center"><input type="checkbox" id="pause_5" disabled="disabled"></td>
             </tr>
             <tr>
                 <td class="tbl"><span style="font-weight:bold">Дуплекс</span></td>
-                <td align="center">-</td>
                 <td align="center">
                     <span>
                         <span id="dpx_1" style="display: inline;">half</span>
@@ -107,13 +107,13 @@
                 <td align="center">
                     <span>
                         <span id="dpx_4" style="display: inline;">half</span>
-                        <select id="dpxc_4" style="display: none;">
+                        <select id="dpxc_4" name="dpxc_4" style="display: none;">
                             <option value="0">half</option>
                             <option value="1">full</option>
                         </select>
                     </span>
                 </td>
-                <td align="center" style="display: none;">
+                <td align="center">
                     <span>
                         <span id="dpx_5" style="display: inline;">half</span>
                         <select id="dpxc_5" style="display: none;">
@@ -125,7 +125,6 @@
             </tr>
             <tr>
                 <td class="tbl"><span style="font-weight:bold">Скорость</span></td>
-                <td align="center">-</td>
                 <td align="center">
                     <span>
                         <span id="spd_1" style="display: inline;">10</span>
@@ -156,13 +155,13 @@
                 <td align="center">
                     <span>
                         <span id="spd_4" style="display: inline;">10</span>
-                        <select id="spdc_4" style="display: none;">
+                        <select id="spdc_4" name="spdc_4" style="display: none;">
                             <option value="10">10</option>
                             <option value="100">100</option>
                         </select>
                     </span>
                 </td>
-                <td align="center" style="display: none;">
+                <td align="center">
                     <span>
                         <span id="spd_5" style="display: inline;">10</span>
                         <select id="spdc_5" style="display: none;">

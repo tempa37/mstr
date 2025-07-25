@@ -38,7 +38,7 @@ extern "C" {
 void BOARD_InitBootPins(void);
 
 #define BOARD_INITPINS_IOMUXC_GPR_GPR26_GPIO_MUX1_GPIO_SEL_MASK 0xC20DU /*!< GPIO1 and GPIO6 share same IO MUX function, GPIO_MUX1 selects one GPIO function: affected bits mask */
-#define BOARD_INITPINS_IOMUXC_GPR_GPR27_GPIO_MUX2_GPIO_SEL_MASK 0x50008004U /*!< GPIO2 and GPIO7 share same IO MUX function, GPIO_MUX2 selects one GPIO function: affected bits mask */
+#define BOARD_INITPINS_IOMUXC_GPR_GPR27_GPIO_MUX2_GPIO_SEL_MASK 0xD0008004U /*!< GPIO2 and GPIO7 share same IO MUX function, GPIO_MUX2 selects one GPIO function: affected bits mask */
 #define BOARD_INITPINS_IOMUXC_GPR_GPR28_GPIO_MUX3_GPIO_SEL_MASK 0x0403000FU /*!< GPIO3 and GPIO8 share same IO MUX function, GPIO_MUX3 selects one GPIO function: affected bits mask */
 
 /* GPIO_AD_B0_13 (coord L14), UART1_RXD */
@@ -113,6 +113,7 @@ void BOARD_InitBootPins(void);
 
 /* Symbols to be used with GPIO driver */
 #define BOARD_INITPINS_ENET_RST_GPIO                                       GPIO1   /*!< GPIO peripheral base pointer */
+#define BOARD_INITPINS_ENET_RST_INIT_GPIO_VALUE                               1U   /*!< GPIO output initial state */
 #define BOARD_INITPINS_ENET_RST_GPIO_PIN                                      2U   /*!< GPIO pin number */
 #define BOARD_INITPINS_ENET_RST_GPIO_PIN_MASK                         (1U << 2U)   /*!< GPIO pin mask */
 #define BOARD_INITPINS_ENET_RST_PORT                                       GPIO1   /*!< PORT peripheral base pointer */
@@ -127,6 +128,7 @@ void BOARD_InitBootPins(void);
 
 /* Symbols to be used with GPIO driver */
 #define BOARD_INITPINS_OLED_RST_GPIO                                       GPIO3   /*!< GPIO peripheral base pointer */
+#define BOARD_INITPINS_OLED_RST_INIT_GPIO_VALUE                               1U   /*!< GPIO output initial state */
 #define BOARD_INITPINS_OLED_RST_GPIO_PIN                                     17U   /*!< GPIO pin number */
 #define BOARD_INITPINS_OLED_RST_GPIO_PIN_MASK                        (1U << 17U)   /*!< GPIO pin mask */
 #define BOARD_INITPINS_OLED_RST_PORT                                       GPIO3   /*!< PORT peripheral base pointer */
@@ -161,6 +163,7 @@ void BOARD_InitBootPins(void);
 
 /* Symbols to be used with GPIO driver */
 #define BOARD_INITPINS_OLED_DC_GPIO                                        GPIO3   /*!< GPIO peripheral base pointer */
+#define BOARD_INITPINS_OLED_DC_INIT_GPIO_VALUE                                0U   /*!< GPIO output initial state */
 #define BOARD_INITPINS_OLED_DC_GPIO_PIN                                      16U   /*!< GPIO pin number */
 #define BOARD_INITPINS_OLED_DC_GPIO_PIN_MASK                         (1U << 16U)   /*!< GPIO pin mask */
 #define BOARD_INITPINS_OLED_DC_PORT                                        GPIO3   /*!< PORT peripheral base pointer */
@@ -179,17 +182,18 @@ void BOARD_InitBootPins(void);
 
 /* GPIO_AD_B0_15 (coord L10), CAN2_RX/U12[4] */
 /* Routed pin properties */
-#define BOARD_INITPINS_RS1_INPUT_PERIPHERAL                                GPIO1   /*!< Peripheral name */
-#define BOARD_INITPINS_RS1_INPUT_SIGNAL                                  gpio_io   /*!< Signal name */
-#define BOARD_INITPINS_RS1_INPUT_CHANNEL                                     15U   /*!< Signal channel */
+#define BOARD_INITPINS_RS1_LED_PERIPHERAL                                  GPIO1   /*!< Peripheral name */
+#define BOARD_INITPINS_RS1_LED_SIGNAL                                    gpio_io   /*!< Signal name */
+#define BOARD_INITPINS_RS1_LED_CHANNEL                                       15U   /*!< Signal channel */
 
 /* Symbols to be used with GPIO driver */
-#define BOARD_INITPINS_RS1_INPUT_GPIO                                      GPIO1   /*!< GPIO peripheral base pointer */
-#define BOARD_INITPINS_RS1_INPUT_GPIO_PIN                                    15U   /*!< GPIO pin number */
-#define BOARD_INITPINS_RS1_INPUT_GPIO_PIN_MASK                       (1U << 15U)   /*!< GPIO pin mask */
-#define BOARD_INITPINS_RS1_INPUT_PORT                                      GPIO1   /*!< PORT peripheral base pointer */
-#define BOARD_INITPINS_RS1_INPUT_PIN                                         15U   /*!< PORT pin number */
-#define BOARD_INITPINS_RS1_INPUT_PIN_MASK                            (1U << 15U)   /*!< PORT pin mask */
+#define BOARD_INITPINS_RS1_LED_GPIO                                        GPIO1   /*!< GPIO peripheral base pointer */
+#define BOARD_INITPINS_RS1_LED_INIT_GPIO_VALUE                                0U   /*!< GPIO output initial state */
+#define BOARD_INITPINS_RS1_LED_GPIO_PIN                                      15U   /*!< GPIO pin number */
+#define BOARD_INITPINS_RS1_LED_GPIO_PIN_MASK                         (1U << 15U)   /*!< GPIO pin mask */
+#define BOARD_INITPINS_RS1_LED_PORT                                        GPIO1   /*!< PORT peripheral base pointer */
+#define BOARD_INITPINS_RS1_LED_PIN                                           15U   /*!< PORT pin number */
+#define BOARD_INITPINS_RS1_LED_PIN_MASK                              (1U << 15U)   /*!< PORT pin mask */
 
 /* GPIO_AD_B0_14 (coord H14), CAN2_TX/U12[1] */
 /* Routed pin properties */
@@ -199,6 +203,7 @@ void BOARD_InitBootPins(void);
 
 /* Symbols to be used with GPIO driver */
 #define BOARD_INITPINS_RS1_OUPUT_GPIO                                      GPIO1   /*!< GPIO peripheral base pointer */
+#define BOARD_INITPINS_RS1_OUPUT_INIT_GPIO_VALUE                              0U   /*!< GPIO output initial state */
 #define BOARD_INITPINS_RS1_OUPUT_GPIO_PIN                                    14U   /*!< GPIO pin number */
 #define BOARD_INITPINS_RS1_OUPUT_GPIO_PIN_MASK                       (1U << 14U)   /*!< GPIO pin mask */
 #define BOARD_INITPINS_RS1_OUPUT_PORT                                      GPIO1   /*!< PORT peripheral base pointer */
@@ -237,6 +242,7 @@ void BOARD_InitBootPins(void);
 
 /* Symbols to be used with GPIO driver */
 #define BOARD_INITPINS_RS2_OUTPUT_GPIO                                     GPIO1   /*!< GPIO peripheral base pointer */
+#define BOARD_INITPINS_RS2_OUTPUT_INIT_GPIO_VALUE                             0U   /*!< GPIO output initial state */
 #define BOARD_INITPINS_RS2_OUTPUT_GPIO_PIN                                    3U   /*!< GPIO pin number */
 #define BOARD_INITPINS_RS2_OUTPUT_GPIO_PIN_MASK                       (1U << 3U)   /*!< GPIO pin mask */
 #define BOARD_INITPINS_RS2_OUTPUT_PORT                                     GPIO1   /*!< PORT peripheral base pointer */
@@ -317,6 +323,7 @@ void BOARD_InitBootPins(void);
 
 /* Symbols to be used with GPIO driver */
 #define BOARD_INITPINS_EN2_GPIO                                            GPIO3   /*!< GPIO peripheral base pointer */
+#define BOARD_INITPINS_EN2_INIT_GPIO_VALUE                                    0U   /*!< GPIO output initial state */
 #define BOARD_INITPINS_EN2_GPIO_PIN                                           2U   /*!< GPIO pin number */
 #define BOARD_INITPINS_EN2_GPIO_PIN_MASK                              (1U << 2U)   /*!< GPIO pin mask */
 #define BOARD_INITPINS_EN2_PORT                                            GPIO3   /*!< PORT peripheral base pointer */
@@ -345,6 +352,7 @@ void BOARD_InitBootPins(void);
 
 /* Symbols to be used with GPIO driver */
 #define BOARD_INITPINS_WDOG_GPIO                                           GPIO2   /*!< GPIO peripheral base pointer */
+#define BOARD_INITPINS_WDOG_INIT_GPIO_VALUE                                   0U   /*!< GPIO output initial state */
 #define BOARD_INITPINS_WDOG_GPIO_PIN                                         15U   /*!< GPIO pin number */
 #define BOARD_INITPINS_WDOG_GPIO_PIN_MASK                            (1U << 15U)   /*!< GPIO pin mask */
 #define BOARD_INITPINS_WDOG_PORT                                           GPIO2   /*!< PORT peripheral base pointer */
@@ -359,6 +367,7 @@ void BOARD_InitBootPins(void);
 
 /* Symbols to be used with GPIO driver */
 #define BOARD_INITPINS_SYSLED_GPIO                                         GPIO1   /*!< GPIO peripheral base pointer */
+#define BOARD_INITPINS_SYSLED_INIT_GPIO_VALUE                                 0U   /*!< GPIO output initial state */
 #define BOARD_INITPINS_SYSLED_GPIO_PIN                                        9U   /*!< GPIO pin number */
 #define BOARD_INITPINS_SYSLED_GPIO_PIN_MASK                           (1U << 9U)   /*!< GPIO pin mask */
 #define BOARD_INITPINS_SYSLED_PORT                                         GPIO1   /*!< PORT peripheral base pointer */
@@ -373,6 +382,7 @@ void BOARD_InitBootPins(void);
 
 /* Symbols to be used with GPIO driver */
 #define BOARD_INITPINS_HLK_RST_GPIO                                        GPIO3   /*!< GPIO peripheral base pointer */
+#define BOARD_INITPINS_HLK_RST_INIT_GPIO_VALUE                                1U   /*!< GPIO output initial state */
 #define BOARD_INITPINS_HLK_RST_GPIO_PIN                                      26U   /*!< GPIO pin number */
 #define BOARD_INITPINS_HLK_RST_GPIO_PIN_MASK                         (1U << 26U)   /*!< GPIO pin mask */
 #define BOARD_INITPINS_HLK_RST_PORT                                        GPIO3   /*!< PORT peripheral base pointer */
@@ -401,11 +411,27 @@ void BOARD_InitBootPins(void);
 
 /* Symbols to be used with GPIO driver */
 #define BOARD_INITPINS_BUT_INPUT_GPIO                                      GPIO1   /*!< GPIO peripheral base pointer */
+#define BOARD_INITPINS_BUT_INPUT_INIT_GPIO_VALUE                              0U   /*!< GPIO output initial state */
 #define BOARD_INITPINS_BUT_INPUT_GPIO_PIN                                     0U   /*!< GPIO pin number */
 #define BOARD_INITPINS_BUT_INPUT_GPIO_PIN_MASK                        (1U << 0U)   /*!< GPIO pin mask */
 #define BOARD_INITPINS_BUT_INPUT_PORT                                      GPIO1   /*!< PORT peripheral base pointer */
 #define BOARD_INITPINS_BUT_INPUT_PIN                                          0U   /*!< PORT pin number */
 #define BOARD_INITPINS_BUT_INPUT_PIN_MASK                             (1U << 0U)   /*!< PORT pin mask */
+
+/* GPIO_B1_15 (coord B14), USB_HOST_PWR/BACKLIGHT_CTL */
+/* Routed pin properties */
+#define BOARD_INITPINS_KSZ_RESET_PERIPHERAL                                GPIO2   /*!< Peripheral name */
+#define BOARD_INITPINS_KSZ_RESET_SIGNAL                                  gpio_io   /*!< Signal name */
+#define BOARD_INITPINS_KSZ_RESET_CHANNEL                                     31U   /*!< Signal channel */
+
+/* Symbols to be used with GPIO driver */
+#define BOARD_INITPINS_KSZ_RESET_GPIO                                      GPIO2   /*!< GPIO peripheral base pointer */
+#define BOARD_INITPINS_KSZ_RESET_INIT_GPIO_VALUE                              1U   /*!< GPIO output initial state */
+#define BOARD_INITPINS_KSZ_RESET_GPIO_PIN                                    31U   /*!< GPIO pin number */
+#define BOARD_INITPINS_KSZ_RESET_GPIO_PIN_MASK                       (1U << 31U)   /*!< GPIO pin mask */
+#define BOARD_INITPINS_KSZ_RESET_PORT                                      GPIO2   /*!< PORT peripheral base pointer */
+#define BOARD_INITPINS_KSZ_RESET_PIN                                         31U   /*!< PORT pin number */
+#define BOARD_INITPINS_KSZ_RESET_PIN_MASK                            (1U << 31U)   /*!< PORT pin mask */
 
 /*!
  * @brief Configures pin routing and optionally pin electrical features.

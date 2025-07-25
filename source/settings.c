@@ -280,7 +280,7 @@ static void settings_set_default(settings_t *settings, network_t *net)
     settings->gateway[RS2].response = 500;
     settings->gateway[RS2].id = 0;
 
-    for (uint8_t idx = 0; idx < 3; idx++)
+    for (uint8_t idx = 0; idx < 4; idx++)
     {
         settings->rtl[idx].en = 1;
         settings->rtl[idx].an = 1;

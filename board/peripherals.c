@@ -6,11 +6,11 @@
 /* clang-format off */
 /* TEXT BELOW IS USED AS SETTING FOR TOOLS *************************************
 !!GlobalInfo
-product: Peripherals v12.0
+product: Peripherals v15.0
 processor: MIMXRT1062xxxxA
 package_id: MIMXRT1062DVL6A
 mcu_data: ksdk2_0
-processor_version: 13.0.2
+processor_version: 25.06.10
 board: MIMXRT1060-EVK
 functionalGroups:
 - name: BOARD_InitPeripherals
@@ -26,6 +26,7 @@ component:
 - global_system_definitions:
   - user_definitions: ''
   - user_includes: ''
+  - global_init: ''
  * BE CAREFUL MODIFYING THIS COMMENT - IT IS YAML SETTINGS FOR TOOLS **********/
 
 /* TEXT BELOW IS USED AS SETTING FOR TOOLS *************************************
@@ -63,7 +64,7 @@ instance:
 - type: 'edma'
 - mode: 'basic'
 - custom_name_enabled: 'false'
-- type_id: 'edma_46976c94302ab714c0d335f519487c8a'
+- type_id: 'edma_2.4.0'
 - functional_group: 'BOARD_InitPeripherals'
 - peripheral: 'DMA0'
 - config_sets:
@@ -114,7 +115,7 @@ instance:
 - type: 'nvic'
 - mode: 'general'
 - custom_name_enabled: 'false'
-- type_id: 'nvic_57b5eef3774cc60acaede6f5b8bddc67'
+- type_id: 'nvic'
 - functional_group: 'BOARD_InitPeripherals'
 - peripheral: 'NVIC'
 - config_sets:
@@ -138,7 +139,7 @@ instance:
 - type: 'lpspi'
 - mode: 'edma'
 - custom_name_enabled: 'false'
-- type_id: 'lpspi_6e21a1e0a09f0a012d683c4f91752db8'
+- type_id: 'lpspi_2.0.3'
 - functional_group: 'BOARD_InitPeripherals'
 - peripheral: 'LPSPI1'
 - config_sets:
@@ -159,6 +160,7 @@ instance:
       - pcsActiveHighOrLow: 'kLPSPI_PcsActiveLow'
       - pinCfg: 'kLPSPI_SdiInSdoOut'
       - dataOutConfig: 'kLpspiDataOutRetained'
+      - enableInputDelay: 'false'
     - allPcsPolarityEnable: 'false'
     - allPcsPolarity:
       - kLPSPI_Pcs1Active: 'kLPSPI_PcsActiveLow'
@@ -208,7 +210,10 @@ const lpspi_master_config_t LPSPI1_config = {
   .whichPcs = kLPSPI_Pcs0,
   .pcsActiveHighOrLow = kLPSPI_PcsActiveLow,
   .pinCfg = kLPSPI_SdiInSdoOut,
-  .dataOutConfig = kLpspiDataOutRetained
+  .dataOutConfig = kLpspiDataOutRetained,
+#if defined(FSL_LPSPI_DRIVER_VERSION) && (FSL_LPSPI_DRIVER_VERSION >= (MAKE_VERSION(2, 3, 0)))
+  .enableInputDelay = false,
+#endif
 };
 edma_handle_t LPSPI1_RX_Handle;
 edma_handle_t LPSPI1_TX_Handle;
@@ -241,7 +246,7 @@ instance:
 - type: 'lpuart'
 - mode: 'edma'
 - custom_name_enabled: 'false'
-- type_id: 'lpuart_bf01db7d964092f3cf860852cba17f7e'
+- type_id: 'lpuart_2.5.1'
 - functional_group: 'BOARD_InitPeripherals'
 - peripheral: 'LPUART2'
 - config_sets:
@@ -350,7 +355,7 @@ instance:
 - type: 'lpuart'
 - mode: 'edma'
 - custom_name_enabled: 'false'
-- type_id: 'lpuart_bf01db7d964092f3cf860852cba17f7e'
+- type_id: 'lpuart_2.5.1'
 - functional_group: 'BOARD_InitPeripherals'
 - peripheral: 'LPUART1'
 - config_sets:

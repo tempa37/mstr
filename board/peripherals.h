@@ -112,7 +112,7 @@ extern lpuart_edma_handle_t LPUART1_LPUART_eDMA_Handle;
 /***********************************************************************************************************************
  * Callback functions
  **********************************************************************************************************************/
-/* Master transfer callback function for component LPSPI1*/
+/* Controller transfer callback function for component LPSPI1*/
 extern void LPSPI1_MasterUserCallback(LPSPI_Type *base, lpspi_master_edma_handle_t *handle, status_t status, void *userData);
 /* LPUART eDMA callback function for the LPUART2 component (init. function BOARD_InitPeripherals)*/
 extern void LPUART2_UserCallback(LPUART_Type *,lpuart_edma_handle_t *,status_t ,void *);
