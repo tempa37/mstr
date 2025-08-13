@@ -23,7 +23,6 @@ extern ReadWriteLock_t *charger_lock;
 
 static void charger_get_state(charger_struct_t *chg)
 {
-    double current;
     bool input_power;
     static uint8_t charge_full = 0;
     static uint8_t battery_fault = 0;
@@ -31,7 +30,6 @@ static void charger_get_state(charger_struct_t *chg)
     chg->stat.charge = false;
     chg->stat.power = false;
 
-    current = (double)(chg->data.bq.current / 1000.0);
     input_power = GPIO_PinRead(GPIO2, 28U);
     if (input_power)
     {
@@ -57,7 +55,12 @@ static void charger_get_state(charger_struct_t *chg)
             chg->stat.battery = true;
         }
 
-        if (fabs(current) <= CHARGER_IBAT_FULL)
+        if (chg->data.bq.cell_volt[0] > CHARGER_VBAT_UPPER &&
+            chg->data.bq.cell_volt[1] > CHARGER_VBAT_UPPER &&
+            chg->data.bq.cell_volt[4] > CHARGER_VBAT_UPPER &&
+            chg->data.bq.cell_volt[5] > CHARGER_VBAT_UPPER &&
+            chg->data.bq.cell_volt[6] > CHARGER_VBAT_UPPER &&
+            chg->data.bq.cell_volt[9] > CHARGER_VBAT_UPPER)
         {
             if (charge_full++ >= CHARGER_IBAT_FULL_ATTEMPTS)
             {

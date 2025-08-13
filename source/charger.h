@@ -5,6 +5,7 @@
 
 #define CHARGER_IBAT_FULL           (0.1)
 #define CHARGER_VBAT_LIM            (2500)
+#define CHARGER_VBAT_UPPER          (3350)
 
 #define CHARGER_IBAT_FULL_ATTEMPTS  10
 #define CHARGER_BAT_ERR_ATTEMPTS    10
